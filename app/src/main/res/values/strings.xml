@@ -1,0 +1,5 @@
+<resources>
+    <string name="webview_unavailable">无法启动电视主页。请检查系统 WebView 版本，按返回退出。</string>
+    <string name="player_info">%1$s　 第 %2$d 集　 ·　 %3$s　 ↓ 控制条</string>
+    <string name="player_clock">%1$s　 ·　 第 %2$d 集　 %3$s / %4$s　 %5$s</string>
+</resources>

@@ -1,0 +1,94 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const assets=path.join(root,'app/src/main/assets');
+const M=require(path.join(assets,'tv-model.js'));
+const N=require(path.join(assets,'tv-nav.js'));
+const build=(n=31)=>({schema:1,items:Array.from({length:n},(_,i)=>({
+  id:'movie:'+i,title:'海风 '+i,type:'movies',date:'2026-12-01',country:'CN',
+  genre:'电影',keywords:'haifeng hf sea breeze '+i
+})),featured:['movie:1','movie:30'],rails:[{id:'summer',title:'夏日',ids:['movie:0','movie:1']}]});
+test('does not import executable or malformed values as IDs',()=>{
+  const d=build(1);
+  d.items.push(d.items[0],{...d.items[0],id:'a/b'},{...d.items[0],id:'https://bad.invalid'},
+    {id:'movie:2',title:'bad',type:'other'},null);
+  assert.deepEqual(M.parseData(JSON.stringify(d)).data.map(v=>v.id),['movie:0']);
+});
+test('malformed snapshots produce a stable empty view',()=>{
+  for(const raw of [undefined,'bad',null,'"{bad}"',{schema:99,items:[{}]}])
+    assert.equal(M.parseData(raw).data.length,0);
+});
+test('only explicit debug IDs can show sample labels',()=>{
+  const d=build(1);d.items[0].sample=true;
+  assert.equal(M.describe(M.parseData(d).data[0]).kind,'catalog');
+  d.debugIds=['movie:0'];
+  assert.equal(M.describe(M.parseData(d).data[0]).kind,'sample');
+});
+test('web links, live inventory and restricted routes are not native playback claims',()=>{
+  assert.equal(M.describe({type:'live',routeKind:'PAGE'}).kind,'web');
+  assert.equal(M.describe({type:'live',routeKind:'DIRECT'}).kind,'live');
+  assert.equal(M.describe({type:'live',restricted:true}).kind,'rights');
+});
+test('hero wraps one title at a time without auto-selecting a live item',()=>{
+  const d=build(21);d.items.push({id:'live:1',title:'A',type:'live'});
+  d.featured.unshift('live:1');
+  const view=M.parseData(d);
+  assert.equal(view.featured.length,12);
+  assert.ok(view.featured.every(v=>v.type!=='live'));
+  assert.equal(M.nextIndex(0,-1,12),11);assert.equal(M.nextIndex(11,1,12),0);
+  assert.equal(M.nextIndex(0,-1,0),0);
+});
+test('no untrusted hero art or arbitrary fields reach poster rendering',()=>{
+  const d=build(1);Object.assign(d.items[0],{hero:{src:'https://bad.invalid'},url:'https://bad.invalid',extra:'123'});
+  const v=M.parseData(d).data[0];
+  assert.equal(v.hero,undefined);assert.equal(v.url,undefined);assert.equal(v.extra,undefined);
+});
+test('search handles Chinese, case, aliases, punctuation, digits and full-width digits',()=>{
+  const rows=M.parseData(build()).data;
+  for(const word of ['海 风１２','HAI-FENG','hf','SEA BREEZE','2026'])
+    assert.ok(M.search(rows,word).some(x=>x.id==='movie:12'),word);
+  assert.equal(M.search(rows,'海风12')[0].id,'movie:12');
+  assert.deepEqual(M.search(rows,'xx_q_z'),[]);
+});
+test('grid pagination cannot duplicate or skip rows',()=>{
+  const list=M.parseData(build(1195)).data;
+  const ids=[];
+  for(let i=0;i<50;i++) ids.push(...M.pages(list,i,24).items.map(x=>x.id));
+  assert.deepEqual(ids,list.map(x=>x.id));
+  assert.equal(M.pages(list,999,24).index,49);
+  assert.equal(M.pages([],999,24).index,0);
+});
+test('stable library projection preserves same-title different episodes and deduplicates',()=>{
+  const h={itemId:'tv:1',episodeId:'s1:e1',positionMs:3300,durationMs:25000};
+  const r=M.parseLibrary({favorites:['movie:3','movie:3','tv:1'],history:[h,h,{...h,episodeId:'s1:e2'},
+    {...h,itemId:'tv:3',positionMs:0},{...h,itemId:'tv:2',positionMs:30000}]});
+  assert.equal(r.favorites.length,2);assert.equal(r.history.length,2);
+  assert.equal(r.history[0].positionSeconds,3.3);
+  assert.notEqual(r.history[0].focusKey,r.history[1].focusKey);
+});
+test('horizontal d-pad never jumps diagonally to an action in the following row',()=>{
+  const active={left:20,right:310,top:30,bottom:95};
+  const right={left:348,right:640,top:30,bottom:95};
+  const down={left:205,right:330,top:108,bottom:180};
+  assert.equal(N.findNext(active,[{rect:right,id:'same'},{rect:down,id:'below'}],'right').id,'same');
+  assert.equal(N.findNext(active,[{rect:down,id:'below'}],'right'),null);
+  assert.equal(N.findNext(active,[{rect:down,id:'below'}],'down').id,'below');
+});
+test('UI assets do not embed proxy, remote player or unsafe HTML assignment',()=>{
+  const index=fs.readFileSync(path.join(assets,'index.html'),'utf8');
+  const page=fs.readFileSync(path.join(assets,'tv-home.js'),'utf8');
+  assert.match(index,/connect-src 'none'/);assert.match(index,/frame-src 'none'/);
+  assert.doesNotMatch(index,/<iframe|<video|https?:|qa-catalog/i);
+  assert.doesNotMatch(page,/\.innerHTML\s*=|\.outerHTML\s*=|eval\(|\bfetch\(|new XMLHttpRequest|location\.href/);
+  assert.ok(!fs.existsSync(path.join(assets,'qa-catalog.js')));
+});
+test('only debug variant contains sample media; release variant has no binding',()=>{
+  const release=fs.readFileSync(path.join(root,'app/src/release/java/app/liteflix/tv/BundledSamples.java'),'utf8');
+  assert.match(release,/return new LocalRoute\[0\]/);
+  assert.ok(!fs.readdirSync(assets).some(x=>/\.(mp4|m3u8|ts|vtt)$/i.test(x)));
+  const playlist=fs.readFileSync(path.join(root,'app/src/debug/assets/signal/main.m3u8'),'utf8');
+  assert.match(playlist,/#EXT-X-ENDLIST/);assert.doesNotMatch(playlist,/https?:|\/|\.\./);
+});

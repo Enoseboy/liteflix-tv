@@ -1,0 +1,695 @@
+(function () {
+  'use strict';
+  if(!Element.prototype.replaceChildren) Element.prototype.replaceChildren=function(...nodes){while(this.firstChild)this.removeChild(this.firstChild);for(const v of nodes)this.appendChild(v);};
+  if(!String.prototype.padStart)String.prototype.padStart=function(size,c){let t=String(this);while(t.length<size)t=c+t;return t;};
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, name, label) => {
+    const node = document.createElement(tag);
+    if (name) node.className = name;
+    if (label != null) node.textContent = label;
+    return node;
+  };
+  const append = (p, ...children) => { for (const c of children) p.appendChild(c); return p; };
+  const icons = $('icons').content;
+  const icon = (name) => {
+    const i = icons.querySelector('[data-icon="' + name + '"]').cloneNode(true);
+    i.setAttribute('aria-hidden','true'); return i;
+  };
+  const screens = [
+    ['home','首页','home'],['movies','电影','film'],['series','剧集','series'],['live','直播','live'],
+    ['favorites','收藏','favorite'],['history','观看历史','history'],['search','搜索','search'],['settings','设置','settings']
+  ];
+  const styles = [
+    ['#273449','#4f7777'],['#2b3552','#674775'],['#3d3748','#93644a'],['#142f46','#337887'],
+    ['#403443','#805159'],['#212e58','#4e6897'],['#323d32','#617351'],['#4d3437','#8b4f48']
+  ];
+  const bridge=window.LiteFlixTV;
+  const M=window.LiteFlixModel;
+  const routes=M;
+  const keyFor=d=>d.id;
+  const badgeType=d=>d.type==='series'?'剧集':d.type==='live'?'直播':'电影';
+  const epTitle=e=>{const m=/^s(\d+):e(\d+)$/.exec(e||'');return m?'第 '+m[1]+' 季 · 第 '+m[2]+' 集':'';};
+  const fmt=seconds=>{const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
+  let doc,data,byKey,featured,lib,queued=false;
+  const pager=new Map(), filters=new Map();
+  let restoring='';
+  const library={
+    listFavorites:()=>lib.favorites.map(itemId=>({itemId})),
+    listHistory:()=>lib.history,
+    listContinue:()=>lib.history.filter(x=>!x.completed),
+    isFavorite:itemId=>lib.favorites.includes(itemId),
+    toggleFavorite(itemId) {
+      const ok=bridge.toggleFavorite(itemId);
+      lib=M.parseLibrary(bridge.library());
+      return {ok,active:this.isFavorite(itemId),persisted:ok};
+    },
+    removeHistory(itemId,episodeId) {
+      bridge.forgetHistory(itemId,episodeId);
+      lib=M.parseLibrary(bridge.library());
+    },
+    search:q=>M.search(data,q).map(x=>({itemId:x.id}))
+  };
+  function load(){
+    const before=featured&&featured[featuredIndex];
+    doc=M.parseData(bridge.bootstrap());
+    data=doc.data;byKey=doc.map;featured=doc.featured;lib=doc.lib;
+    featuredIndex=Math.max(0,before?featured.findIndex(x=>x.id===before.id):0);
+    $('footer').textContent=doc.version?'v'+doc.version:'本机模式';
+  }
+  const nav = $('nav'), view = $('view'), shell = $('shell'), detail = $('detail'), dialog = $('dialog-card');
+  const keyboard = $('tv-keyboard'), keyboardBody = $('keyboard-body');
+  const navButtons = new Map(), memory = new Map(), rowMemory = new Map(), scrollMemory = new Map();
+  const railScroll = new Map();
+  let screen = 'home', navKey = 'home', modal = null, savedFocus = null, area = 'nav';
+  let query = '', heroToken = 0, heroSizeGuard = null, featuredIndex = 0, paintFeatured = null;
+  let typing = null;
+
+  function button(cls,label,action,ico) {
+    const b=el('button',cls); b.type='button';
+    if(ico) b.appendChild(icon(ico));
+    b.appendChild(el('span',null,label)); b.addEventListener('click',action);
+    return b;
+  }
+  for (const [id,label,i] of screens) {
+    const b=button(null,label,()=>openScreen(id),i);
+    b.dataset.area='nav'; b.dataset.screen=id;
+    b.addEventListener('focus',()=>{area='nav';navKey=id;});
+    navButtons.set(id,b);nav.appendChild(b);
+  }
+  function candidates(group) { return [...view.querySelectorAll('[data-focus-group="'+group+'"]')]; }
+  function groupList() {
+    return [...new Set([...view.querySelectorAll('[data-focus-group]')].map(x=>x.dataset.focusGroup))];
+  }
+  function findCard(key) { return [...view.querySelectorAll('[data-focus-key]')].find(x=>x.dataset.focusKey===key); }
+  function markFocusable(n, group, key) {
+    n.dataset.focusGroup=group;
+    n.dataset.focusKey=key;
+    n.addEventListener('focus',()=>{
+      area='main';
+      memory.set(screen,key);
+      rowMemory.set(screen+'|'+group,key);
+    });
+    return n;
+  }
+  function putFocus(n,scroll=true) {
+    if (!n || n.disabled) return false;
+    n.focus({preventScroll:true});
+    if (scroll && view.contains(n)) n.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});
+    return document.activeElement===n;
+  }
+  function navFocus() { return putFocus(navButtons.get(screen),false); }
+  function enterMain() {
+    return putFocus(findCard(memory.get(screen)) || view.querySelector('[data-entry]') || view.querySelector('[data-focus-group]'));
+  }
+  function rememberScroll() {
+    scrollMemory.set(screen,view.scrollTop);
+    for(const rail of view.querySelectorAll('[data-rail]')) railScroll.set(screen+'|'+rail.dataset.rail,rail.scrollLeft);
+  }
+  function restoreScroll() {
+    view.scrollTop=scrollMemory.get(screen)||0;
+    for(const rail of view.querySelectorAll('[data-rail]')) rail.scrollLeft=railScroll.get(screen+'|'+rail.dataset.rail)||0;
+  }
+  function openScreen(id) {
+    if (!navButtons.has(id)) return false;
+    if (id!==screen) {
+      rememberScroll();
+      screen=id; render(); restoreScroll();
+    }
+    return enterMain() || navFocus();
+  }
+  // Local vector poster system. No remote image URL, borrowed cover or blurry upscaled art.
+  function abstractPoster(item) {
+    const svgNS='http://www.w3.org/2000/svg';
+    const node=(type,attrs,parent)=>{
+      const n=document.createElementNS(svgNS,type);
+      for(const k of Object.keys(attrs))n.setAttribute(k,String(attrs[k]));
+      if(parent)parent.appendChild(n);
+      return n;
+    };
+    const svg=node('svg',{viewBox:'0 0 200 300',class:'cover-ink','aria-hidden':'true',preserveAspectRatio:'xMidYMid slice'});
+    let seed=Array.from(item.id+item.title).reduce((h,c)=>(Math.imul(31,h)+c.charCodeAt(0))>>>0,437);
+    const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    const palette=['#a7e8e2','#f9cb9d','#d1c2fa','#ffadac','#b6d0ff','#cae0a5'];
+    const shine=palette[Math.floor(rand()*palette.length)];
+    const shadow='#081323';
+    const style=Math.floor(rand()*6), x=36+Math.round(rand()*117), y=62+Math.round(rand()*43);
+    if(style===0 || style===1) {
+      node('circle',{cx:x,cy:y,r:26+Math.round(rand()*13),fill:shine,opacity:'.83'},svg);
+      for(let j=0;j<5;j++) {
+        let d='M-10 '+(104+j*27);
+        for(let k=0;k<7;k++)d+=' L'+(k*36)+' '+Math.round(111+j*26-rand()*(style?57:21));
+        d+=' V310 H-10 Z';
+        node('path',{d,fill:j%2?shine:shadow,opacity:j%2?'.16':String(.28+j*.105)},svg);
+      }
+    }else if(style===2) {
+      for(let i=0;i<6;i++)node('path',{d:'M'+(i*15-20)+' 320 V140 Q'+(i*15-20)+' '+(62+i*9)+' 100 '+(62+i*9)+' T'+(220-i*15)+' 140 V320',
+        fill:'none',stroke:shine,'stroke-width':5,opacity:.2+i*.07},svg);
+      node('circle',{cx:100,cy:120,r:15,fill:shine},svg);
+    }else if(style===3){
+      node('circle',{cx:x,cy:y,r:40,fill:shine,opacity:'.55'},svg);
+      for(let i=0;i<13;i++){
+        const h=Math.floor(58+rand()*140), xx=i*18-7;
+        node('rect',{x:xx,y:300-h,width:19,height:h,fill:shadow,opacity:.26+rand()*.6},svg);
+        for(let j=0;j<3;j++)node('rect',{x:xx+5,y:310-h+j*9,width:3,height:4,fill:shine,opacity:rand()},svg);
+      }
+    }else if(style===4){
+      const g=node('g',{transform:'rotate(-25 100 140)'},svg);
+      for(let j=0;j<6;j++)node('ellipse',{cx:100,cy:135,rx:38+j*15,ry:17+j*9,
+        fill:'none',stroke:shine,'stroke-width':1.5,opacity:.25+j*.07},g);
+      node('circle',{cx:63,cy:78,r:13,fill:shine},g);
+      node('circle',{cx:100,cy:135,r:27,fill:shadow,opacity:'.62'},g);
+    }else{
+      for(let i=0;i<13;i++)node('path',{d:'M-20 '+(85+i*10)+' Q50 '+(10+i*13)+' 98 '+(102+i*10)+' T225 '+(122+i*7),
+        fill:'none',stroke:shine,'stroke-width':2.2,opacity:.21+i*.042},svg);
+      node('circle',{cx:x,cy:y-12,r:11,fill:shine},svg);
+    }
+    return svg;
+  }
+  function smallCard(item,group) {
+    const d=item.entry ? item.media : item;
+    const progress=item.entry||null;
+    const series=progress&&progress.episodeId ? epTitle(progress.episodeId) : '';
+    const watched=progress ? (progress.completed?'已看完':'已看 '+fmt(progress.positionSeconds)+' / '+fmt(progress.durationSeconds)) : '';
+    const b=el('button','card');
+    b.type='button';
+    b.setAttribute('aria-label',[d.title,badgeType(d),series,watched].filter(Boolean).join('，'));
+    const a=el('div','card-image');
+    const [c1,c2]=styles[d.tone];
+    a.style.setProperty('--c1',c1);a.style.setProperty('--c2',c2);
+    const status=routes.describe(d);
+    append(a,abstractPoster(d),el('small',null,badgeType(d)+' / '+(d.year||'TV')),el('span','cover-title',Array.from(d.title).slice(0,13).join('')));
+    const chip=el('span','route-chip',status.label);
+    chip.dataset.route=status.kind;
+    a.appendChild(chip);
+    if(progress && !progress.completed){
+      const bar=el('span','progress'),level=el('i');
+      level.style.width=Math.round(100*progress.positionSeconds/progress.durationSeconds)+'%';
+      append(a,append(bar,level));
+    }
+    append(b,a,append(el('span','card-info'),el('b',null,d.title),
+      el('small',null,M.unique([badgeType(d),series,watched || (d.rating?d.rating+' 分':d.country||d.genre)].filter(Boolean)).join(' · '))));
+    markFocusable(b,group,progress ? progress.focusKey : group+'|'+d.id);
+    b.addEventListener('click',()=>openDetail(d,progress,group==='history'));
+    return b;
+  }
+  function row(id,title,list){
+    const section=el('section','section');
+    section.dataset.section=id;
+    const group=el('div','rail');group.dataset.rail=id;
+    append(section,append(el('header','row-title'),el('h2',null,title),el('span',null,list.length+' 项')),group);
+    for(const d of list)group.appendChild(smallCard(d,id));
+    return section;
+  }
+  function withProgress(entries){
+    return entries.map(entry=>({entry,media:byKey.get(entry.itemId)})).filter(x=>!!x.media);
+  }
+  function empty(text){return el('p','library-empty',text);}
+  function localArtwork(descriptor) {
+    return Boolean(descriptor && descriptor.permission==='documented' &&
+      typeof descriptor.src==='string' && /^art\/[A-Za-z0-9_-]+\.(jpe?g|png|webp|avif)$/i.test(descriptor.src));
+  }
+  function artworkEligible(descriptor, naturalW, naturalH, cssW, cssH, dpr) {
+    return Boolean(localArtwork(descriptor) && [naturalW,naturalH,cssW,cssH,dpr].every(n=>Number.isFinite(n)&&n>0) &&
+      naturalW/naturalH>=1.6 && naturalW/naturalH<=2 && naturalW>=1280 && naturalW>=Math.ceil(cssW*dpr) && naturalH>=Math.ceil(cssH*dpr));
+  }
+  function heroImage(target,descriptor,poster) {
+    const token=++heroToken; target.dataset.artMode='typographic';
+    if (!localArtwork(descriptor)) return;
+    const img=new Image();img.className='hero-art';img.alt='';
+    img.decoding='async';
+    img.addEventListener('load',()=>{
+      if (token!==heroToken || !target.isConnected) return;
+      const verifySize=()=>{
+        if (token!==heroToken || !target.isConnected) return;
+        const {width,height}=target.getBoundingClientRect();
+        const ok=artworkEligible(descriptor,img.naturalWidth,img.naturalHeight,width,height,window.devicePixelRatio||1);
+        if (ok && !img.isConnected) target.prepend(img);
+        if (!ok && img.isConnected) img.remove();
+        poster.hidden=ok;
+        target.dataset.artMode=ok?'licensed-native-size':'typographic';
+      };
+      verifySize();
+      if (window.ResizeObserver) {
+        if(heroSizeGuard)heroSizeGuard.disconnect();
+        heroSizeGuard=new ResizeObserver(verifySize);
+        heroSizeGuard.observe(target);
+      }
+    },{once:true});
+    img.src=descriptor.src;
+  }
+  function changeFeatured(delta) {
+    const next=M.nextIndex(featuredIndex,delta,featured.length);
+    if(next===featuredIndex)return false;
+    featuredIndex=next;
+    if(paintFeatured)paintFeatured();
+    return true;
+  }
+  function makeHero() {
+    const box=el('section','hero');
+    box.setAttribute('aria-label','手动浏览精选片目');
+    const kicker=el('p','kicker','今日精选  /  FEATURED');
+    const title=el('h1'), meta=el('p','meta'), desc=el('p','desc');
+    const start=button('pill primary','影片详情',()=>openDetail(featured[featuredIndex]),'play');
+    start.dataset.entry='true';
+    markFocusable(start,'hero','hero|play');
+    const hint=el('p','hero-gesture-hint','← → 切换精选　·　确定查看详情');
+    const copy=append(el('div','hero-copy'),kicker,title,meta,desc,append(el('div','actions'),start),hint);
+    const posterTitle=el('b');
+    const poster=append(el('div','stage-poster'),el('small',null,'LITEFLIX TV'),posterTitle);
+    poster.setAttribute('aria-hidden','true');
+    function arrowButton(delta) {
+      const b=el('button',delta>0?'forward':null);
+      b.type='button'; b.tabIndex=-1;
+      b.setAttribute('aria-label',delta>0?'下一张精选':'上一张精选');
+      b.appendChild(icon('back'));
+      b.addEventListener('mousedown',(e)=>e.preventDefault());
+      b.addEventListener('click',()=>changeFeatured(delta));
+      return b;
+    }
+    const prev=arrowButton(-1), next=arrowButton(1);
+    const counter=el('output'); counter.id='slide-count';
+    counter.setAttribute('aria-live','polite');
+    counter.setAttribute('aria-atomic','true');
+    const control=append(el('div','hero-pagination'),prev,counter,next);
+    append(box,copy,poster,control);
+    paintFeatured=()=>{
+      if (box.isConnected===false && box.parentNode) return;
+      const d=featured[featuredIndex];
+      title.textContent=d.title;
+      meta.textContent=[d.year,d.genre,d.country,d.rating?d.rating+' 分':'',routes.describe(d).label].filter(Boolean).join('　·　');
+      desc.textContent=d.description;
+      posterTitle.textContent=d.title;
+      const previousInk=poster.querySelector('.cover-ink');
+      if(previousInk)previousInk.remove();
+      poster.insertBefore(abstractPoster(d),poster.firstChild);
+      start.querySelector('span').textContent='影片详情';
+      counter.textContent=String(featuredIndex+1).padStart(2,'0')+'/'+String(featured.length).padStart(2,'0');
+      prev.disabled=next.disabled=featured.length<=1;
+      const [c1,c2]=styles[d.tone];
+      box.style.setProperty('--stage-glow',c2);
+      box.style.setProperty('--stage-mid',c1);
+      poster.style.setProperty('--poster-color',c2);
+      if(heroSizeGuard)heroSizeGuard.disconnect(); heroSizeGuard=null;
+      const previousArt=box.querySelector('.hero-art'); if(previousArt)previousArt.remove();
+      box.dataset.artMode='typographic';
+      poster.hidden=false;
+      const current=featuredIndex;
+      requestAnimationFrame(()=>{if(box.isConnected&&current===featuredIndex)heroImage(box,d.hero,poster);});
+    };
+    paintFeatured();
+    let touch=null, ignoreClickBefore=0;
+    box.addEventListener('pointerdown',(e)=>{
+      if(e.pointerType!=='touch'||!e.isPrimary)return;
+      touch={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};
+    });
+    box.addEventListener('pointercancel',(e)=>{if(touch&&touch.id===e.pointerId)touch=null;});
+    box.addEventListener('pointerup',(e)=>{
+      if(!touch||touch.id!==e.pointerId)return;
+      const {x,y,at}=touch;touch=null;
+      const dx=e.clientX-x,dy=e.clientY-y;
+      if(performance.now()-at>1500 || Math.abs(dx)<42 || Math.abs(dx)<Math.abs(dy)*1.4)return;
+      ignoreClickBefore=performance.now()+400;
+      changeFeatured(dx<0?1:-1);
+    });
+    box.addEventListener('click',(e)=>{
+      if(performance.now()<ignoreClickBefore && e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
+    },true);
+    return box;
+  }
+  function closeKeyboard(go) {
+    if(!typing)return false;
+    const {input,draft}=typing;
+    typing=null;keyboard.hidden=true;shell.inert=false;
+    keyboardBody.replaceChildren();
+    if(queued){queued=false;load();}
+    if(go) {
+      input.value=draft;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      return putFocus(candidates('results-0')[0]||findCard('query|keyboard'),false);
+    }
+    return putFocus(findCard('query|keyboard')||input,false);
+  }
+  function openKeyboard(input) {
+    if(modal||typing)return;
+    const preview=el('output','keyboard-output',input.value||'按确定选字');
+    preview.setAttribute('aria-live','polite');
+    typing={input,draft:input.value};
+    const key=(label,callback)=>button('pill',label,()=>{
+      callback();
+      if(typing) preview.textContent=typing.draft||'按确定选字';
+    });
+    const examples=el('div','keyboard-row');
+    for(const term of M.unique(featured.slice(0,6).map(x=>Array.from(x.title).slice(0,3).join('')))) {
+      examples.appendChild(key(term,()=>{typing.draft=term;}));
+    }
+    const keys=el('div','keys');
+    for(const row of ['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM']) {
+      const band=el('div','keyboard-row');
+      for(const ch of row) band.appendChild(key(ch,()=>{if(typing.draft.length<80)typing.draft+=ch.toLowerCase();}));
+      keys.appendChild(band);
+    }
+    const actions=el('div','keyboard-row keyboard-actions');
+    append(actions,key('空格',()=>{if(typing.draft.length<80)typing.draft+=' ';}),key('删除',()=>{typing.draft=typing.draft.slice(0,-1);}),
+      key('清空',()=>{typing.draft='';}),key('搜索',()=>closeKeyboard(true)),key('返回',()=>closeKeyboard(false)));
+    keyboardBody.replaceChildren(el('h2',null,'遥控器搜索'),preview,examples,keys,actions);
+    keyboard.hidden=false;shell.inert=true;
+    putFocus(examples.firstElementChild||keys.querySelector("button"),false);
+  }
+  function makeSearch() {
+    const form=el('form','query-row');
+    const input=el('input');input.id='query';input.type='search';input.placeholder='中文片名、别名或数字';input.value=query;
+    input.setAttribute('aria-label','搜索片名或别名');
+    markFocusable(input,'query','query|text');
+    const open=button('pill primary','屏幕键盘',()=>openKeyboard(input),'search');
+    open.dataset.entry='true';markFocusable(open,'query','query|keyboard');
+    const bar=append(el('div','query-tools'),open,input);
+    const output=el('div');output.id='search-results';
+    function results() {
+      const list=query ? library.search(query).map(hit=>byKey.get(hit.itemId)).filter(Boolean) : data.slice(0,5);
+      output.replaceChildren();
+      if(list.length)pageRows(output,'results',list,query?'搜索结果':'近期推荐');
+      else output.appendChild(el('p',null,'没有匹配的片名，可以试试更短的关键词。'));
+    }
+    input.addEventListener('input',()=>{query=input.value.trim();pager.set("results",0);results();});
+    form.addEventListener('submit',(e)=>{e.preventDefault();putFocus(candidates('results-0')[0]||input);});
+    append(form,bar,output);
+    results(); return form;
+  }
+  function pageRows(host,key,entries,headline,size=24){
+    if(restoring.startsWith(key+'|')) {
+      const match=entries.findIndex(x=>key+'|'+x.id===restoring);
+      if(match>=0)pager.set(key,Math.floor(match/size));
+    }
+    const page=M.pages(entries,pager.get(key)||0,size);
+    if(!entries.length){host.appendChild(empty('当前条件没有匹配结果。'));return;}
+    const section=el('section','paged');
+    section.appendChild(append(el('header','row-title'),el('h2',null,headline),
+      el('span',null,entries.length+' 项   ·   '+(page.index+1)+' / '+page.total)));
+    const band=el('div','grid-body');
+    for(let start=0;start<page.items.length;start+=6){
+      const rail=el('div','grid-row');
+      for(const d of page.items.slice(start,start+6)){
+        const b=smallCard(d,key+'-'+start);
+        b.dataset.focusKey=key+'|'+d.id;
+        rail.appendChild(b);
+      }
+      band.appendChild(rail);
+    }
+    section.appendChild(band);
+    if(page.total>1) {
+      const actions=el('div','actions page-actions');
+      const go=offset=>{
+        pager.set(key,page.index+offset);
+        render();
+        const first=view.querySelector('.grid-body button');
+        view.scrollTop=0;
+        putFocus(first);
+      };
+      if(page.index>0)actions.appendChild(markFocusable(button('pill','上一页',()=>go(-1)),key+'-pages',key+'|prev'));
+      if(page.index+1<page.total)actions.appendChild(markFocusable(button('pill','下一页',()=>go(1)),key+'-pages',key+'|next'));
+      section.appendChild(actions);
+    }
+    host.appendChild(section);
+  }
+  function makeGrid(kind){
+    const hasReal=data.some(x=>!x.test&&x.type===kind);
+    const list=data.filter(x=>x.type===kind&&(!hasReal||!x.test));
+    const group=el('div','actions filters');
+    const fields=kind==='live'?[['genre','频道组']]:[['year','年份'],['country','地区']];
+    const values=filters.get(kind)||{};
+    for(const [key,label] of fields){
+      const choices=M.unique(list.map(x=>x[key]).filter(Boolean)).sort();
+      if(key==='year')choices.reverse();
+      choices.unshift('');
+      if(choices.length<=2)continue;
+      if(!choices.includes(values[key]))values[key]='';
+      const focusKey='filter|'+key;
+      const b=button('pill',label+' · '+(values[key]||'全部'),()=>{
+        values[key]=choices[M.nextIndex(choices.indexOf(values[key]),1,choices.length)];
+        filters.set(kind,values);pager.set(kind,0);render();putFocus(findCard(focusKey));
+      });
+      group.appendChild(markFocusable(b,'filters',focusKey));
+    }
+    if(group.childNodes.length) {
+      group.appendChild(markFocusable(button('pill','重置',()=>{
+        filters.delete(kind);pager.set(kind,0);render();enterMain();
+      }),'filters','filter|clear'));
+      view.appendChild(group);
+    }
+    const matches=list.filter(x=>fields.every(([k])=>!values[k]||x[k]===values[k]));
+    pageRows(view,kind,matches,kind==='live'?'频道清单':'完整片库');
+  }
+  function makeSettings(){
+    const panel=el('div','sync');
+    for(const [id,name] of [['catalog','点播片库'],['sources','点播站点'],['live','直播频道']]) {
+      const x=doc.counts[id]||{};
+      const row=el('section','sync-row');
+      const total=typeof x.count==='number'?x.count:'–';
+      const sync=x.lastSuccessMs?new Date(x.lastSuccessMs).toLocaleString():'还未成功';
+      const state=x.error?({'network':'连接失败','invalid':'格式不符','older':'已拒绝旧版本','cache_read':'缓存异常',
+        'timeout':'连接超时','empty':'暂无缓存','cache_write':'缓存写入失败'}[x.error]||'同步异常'):
+        x.stale?'等待更新':x.lastSuccessMs?'已同步':'暂无缓存';
+      append(row,el('b',null,name+'  /  '+total),el('span',null,doc.refreshing?'同步中…':state),
+        el('small',null,'上游检查：'+(x.checked||'暂无')+'　 本机成功：'+sync),
+        el('small',null,'版本：'+(x.version||'暂无')+(id==='catalog'?'':'　实际验证可播：'+(x.verifiedCount||0))));
+      panel.appendChild(row);
+    }
+    const b=button('pill primary',doc.refreshing?'正在同步…':'刷新目录和线路清单',()=>{
+      if(bridge.refresh()){b.querySelector('span').textContent='正在同步…';}
+    });
+    b.dataset.entry='true';
+    panel.appendChild(markFocusable(b,'settings','settings|refresh'));
+    append(panel,el('p','sync-note','目录数量不等于可播放数量。刷新不修改手机资源，不会向网页开放播放器。'));
+    view.appendChild(panel);
+  }
+  function render(){
+    if(heroSizeGuard)heroSizeGuard.disconnect();
+    heroSizeGuard=null;paintFeatured=null;
+    const label=screens.find(([k])=>k===screen)[1];
+    for(const [k,b] of navButtons) k===screen ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
+    view.replaceChildren();
+    const noCache=!data.some(d=>!d.test);
+    const count=data.filter(d=>!d.test&&d.type!=='live').length;
+    const live=data.filter(d=>d.type==='live').length;
+    const state=doc.refreshing?'正在同步目录':noCache?'尚未同步正式片库':'点播 '+count+' 部　/　直播 '+live+' 台';
+    append(view,append(el('header','topline'),el('strong',null,'LITEFLIX TV · '+label),el('span',null,state)));
+    if(screen==='home'){
+      if(featured.length)view.appendChild(makeHero());
+      const rows=[];
+      const saved=withProgress(library.listContinue());
+      if(saved.length)rows.push(['continue','继续观看',saved.slice(0,16)]);
+      for(const rail of doc.rails){
+        if(rows.length>=3)break;
+        rows.push([rail.id,rail.title,rail.items]);
+      }
+      if(!rows.length&&data.length)rows.push(['recent','全部条目',data.slice(0,25)]);
+      for(const [id,title,items] of rows)if(items.length)view.appendChild(row(id,title,items));
+      if(!data.length){
+        view.appendChild(empty(doc.refreshing?'正在读取上次成功的片库…':'暂时没有可显示的目录，请检查网络后重试。'));
+        const b=button('pill primary','前往设置',()=>openScreen('settings'),'settings');
+        b.dataset.entry='true';view.appendChild(markFocusable(b,'empty','empty|retry'));
+      }
+      return;
+    }
+    const hints={
+      search:doc.pinyin?'支持中文、拼音、首字母、英文与数字。':'支持中文、英文、数字及目录已有别名。',
+      live:'直播与点播分开。官网页面不是直连视频，未验证的频道不自动播放。',
+      favorites:'收藏保存在这台设备，不会随着观看历史一起删除。',
+      history:'按集记录实际播放进度。拖动进度条不会单独生成历史。',
+      settings:'只读同步资料，保留上次可用缓存。',
+      samples:'仅含随开发版打包的原创测试素材，不计入线上目录。'
+    };
+    const title=append(el('div','pagehead'),el('h1',null,label));
+    if(hints[screen])title.appendChild(el('p',null,hints[screen]));
+    view.appendChild(title);
+    if(screen==='search')view.appendChild(makeSearch());
+    else if(screen==='settings')makeSettings();
+    else if(screen==='samples')view.appendChild(row('debug','本地验证',data.filter(d=>d.test)));
+    else if(screen==='favorites'){
+      const items=lib.favorites.map(id=>byKey.get(id)).filter(Boolean);
+      view.appendChild(items.length?row('favorites','我的收藏',items):empty(
+        lib.favorites.length?'收藏已保留，但当前目录没有对应片目。':'在影片详情选择收藏，这里就能找到。'));
+    }else if(screen==='history'){
+      const items=withProgress(lib.history);
+      view.appendChild(items.length?row('history','观看记录',items):empty('还没有观看记录。'));
+    }else makeGrid(screen);
+  }
+  function openDetail(d, progress=null, fromHistory=false){
+    const active=document.activeElement, rail=active&&active.closest('[data-rail]');
+    savedFocus={key:active&&active.dataset.focusKey,scroll:view.scrollTop,x:rail?rail.scrollLeft:0,rail:rail&&rail.dataset.rail};
+    modal=d;detail.hidden=false;shell.inert=true;dialog.replaceChildren();
+    const notice=el('p',null,'');notice.setAttribute('role','status');
+    const itemId=keyFor(d);
+    const episodes=(M.parse(bridge.episodes(itemId))||[]).filter(x=>/^s[1-9]\d*:e[1-9]\d*$/.test(x));
+    const previous=progress||lib.history.find(x=>x.itemId===itemId&&!x.completed);
+    const preferred=previous&&episodes.includes(previous.episodeId)?previous.episodeId:episodes[0];
+    const state=routes.describe(d);
+    const summary=el('p','route-summary',d.summary||state.note);
+    summary.dataset.route=state.kind;
+    append(dialog,el('p','kicker','LITEFLIX TV / '+state.label),el('h2',null,d.title),
+      el('p','meta',[badgeType(d),d.date,d.country,d.rating?d.rating+' 分':'',d.type==='series'&&episodes.length?episodes.length+' 集':''].filter(Boolean).join(' · ')),summary);
+    const collection=el('div','actions detail-actions');
+    let play;
+    function launch(episode) {
+      if(!d.sample||!bridge.play(itemId,episode)){
+        notice.textContent=d.sample?'当前线路暂不可用。':state.note;
+        return;
+      }
+      notice.textContent='已交给原生播放器，画面持续推进后才记录进度。';
+    }
+    if (episodes.length&&d.type==='series'){
+      const group=el('div','actions detail-episodes');group.setAttribute('aria-label','选择剧集');
+      const pageSize=8;
+      const pageAt=(index,first)=>{
+        const page=M.pages(episodes,index,pageSize);
+        group.replaceChildren();play=null;
+        if(page.index>0) group.appendChild(button('pill','上一组',()=>pageAt(page.index-1,true)));
+        for(const episode of page.items) {
+          const prior=lib.history.find(h=>h.itemId===itemId&&h.episodeId===episode);
+          const name=epTitle(episode)+(prior?(prior.completed?' · 完':' · '+fmt(prior.positionSeconds)):'');
+          const b=button('pill '+(episode===preferred?'primary':''),name,()=>launch(episode),d.sample?'play':null);
+          b.dataset.episode=episode;
+          if(episode===preferred){b.id='detail-play';play=b;}
+          group.appendChild(b);
+        }
+        if(page.index+1<page.total) group.appendChild(button('pill','下一组',()=>pageAt(page.index+1,true)));
+        if(first)putFocus(group.querySelector('[data-episode]'),false);
+      };
+      pageAt(Math.floor(episodes.indexOf(preferred)/pageSize),false);
+      dialog.appendChild(group);
+    }else {
+      play=button('pill primary',d.sample?'播放样片':d.type==='live'?'查看频道状态':'查看线路状态',
+        ()=>launch(preferred),d.sample?'play':null);
+      play.id='detail-play';collection.appendChild(play);
+    }
+    notice.textContent=state.note;
+    const favorite=button('pill','收藏',()=>{
+      const status=library.toggleFavorite(itemId);
+      if(!status.ok){notice.textContent='收藏未改动：已达上限或片目不可用。';return;}
+      paintFavorite();
+      notice.textContent=(status.active?'已收藏':'已取消收藏')+
+        (status.persisted?'':'（本机存储暂不可用，仅本次打开有效）');
+    },'favorite');
+    const paintFavorite=()=>{const yes=library.isFavorite(itemId);favorite.querySelector('span').textContent=yes?'取消收藏':'收藏';
+      favorite.setAttribute('aria-pressed',String(yes));};
+    favorite.id='detail-favorite';paintFavorite();
+    collection.appendChild(favorite);
+    if(fromHistory&&progress){
+      const remove=button('pill','移除这条历史',()=>{
+        library.removeHistory(itemId,progress.episodeId);
+        closeDetail();
+      },'history');
+      remove.id='detail-remove-history';collection.appendChild(remove);
+    }
+    const back=button('pill','返回栏目',closeDetail,'back');back.id='detail-back';collection.appendChild(back);
+    append(dialog,collection,notice);
+    putFocus(play||favorite||back,false);
+  }
+  function closeDetail(){
+    if(!modal)return false;
+    modal=null;detail.hidden=true;shell.inert=false;dialog.replaceChildren();
+    const saved=savedFocus;
+    if(queued){queued=false;restoring=saved&&saved.key||'';load();render();restoring='';}else if(['home','favorites','history'].includes(screen))render();
+    view.scrollTop=saved&&saved.scroll||0;
+    if(saved&&saved.rail){
+      const rail=[...view.querySelectorAll('[data-rail]')].find(x=>x.dataset.rail===saved.rail);
+      if(rail)rail.scrollLeft=saved.x;
+    }
+    if(!putFocus(findCard(saved&&saved.key),true))enterMain()||navFocus();
+    savedFocus=null;return true;
+  }
+  function arrow(direction) {
+    if (modal||typing) {
+      const from=document.activeElement;
+      const buttons=[...(typing?keyboardBody:dialog).querySelectorAll('button')];
+      const dst=window.LiteFlixTVNav.findNext(from.getBoundingClientRect(),
+        buttons.filter(x=>x!==from).map(el=>({el,rect:el.getBoundingClientRect()})),direction);
+      if(dst){putFocus(dst.el,false);dst.el.scrollIntoView({block:'nearest',inline:'nearest'});}return true;
+    }
+    if (area==='nav') {
+      const i=screens.findIndex(([id])=>id===navKey);
+      if(direction==='right') openScreen(navKey);
+      if(direction==='up'&&i>0)putFocus(navButtons.get(screens[i-1][0]),false);
+      if(direction==='down'&&i<screens.length-1)putFocus(navButtons.get(screens[i+1][0]),false);
+      return true;
+    }
+    const active=document.activeElement, group=active.dataset.focusGroup;
+    if (!group) return enterMain();
+    if (direction==='left'||direction==='right') {
+      if(group==='hero') {changeFeatured(direction==='left'?-1:1);return true;}
+      const items=candidates(group), i=items.indexOf(active);
+      if(direction==='left'&&i===0)return navFocus();
+      const j=i+(direction==='left'?-1:1);
+      if (items[j]) putFocus(items[j]);
+      return true;
+    }
+    const groups=groupList(), i=groups.indexOf(group), j=i+(direction==='up'?-1:1), next=groups[j];
+    if (next) {
+      const destination=candidates(next);
+      const column=Math.max(0,candidates(group).indexOf(active));
+      const remembered=findCard(rowMemory.get(screen+'|'+next));
+      putFocus(group==='hero'&&remembered ? remembered : destination[Math.min(column,destination.length-1)]);
+    }
+    return true;
+  }
+  function key(action) {
+    if (['left','right','up','down'].includes(action)) return arrow(action);
+    if (action==='back') {
+      if(typing)return closeKeyboard(false);
+      if (modal) return closeDetail();
+      if (area==='main') return navFocus();
+      if (screen!=='home') { rememberScroll(); screen='home'; render(); restoreScroll(); return navFocus(); }
+      return false; // let the host handle Back at the root.
+    }
+    if(action==='activate'&&document.activeElement.id==='query'){openKeyboard(document.activeElement);return true;}
+    if(action==='activate' && document.activeElement.tagName==='BUTTON') {
+      document.activeElement.click();return true;
+    }
+    return false;
+  }
+  const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'activate',Escape:'back',BrowserBack:'back',MediaPlayPause:'media'};
+  document.addEventListener('keydown',(event)=>{
+    const action=keys[event.key]; if(!action)return;
+    if (event.repeat && (action==='activate'||action==='media')) {event.preventDefault();return;}
+    if (event.target.id==='query' && ['left','right','activate'].includes(action))return;
+    if (key(action))event.preventDefault();
+  });
+  function update(){
+    if(modal||typing){queued=true;return;}
+    queued=false;
+    const where=document.activeElement, prior=where&&where.dataset.focusKey;
+    const oldArea=area, oldNav=navKey;
+    rememberScroll();
+    restoring=prior||'';load();render();restoreScroll();restoring='';
+    if(oldArea==='nav'){putFocus(navButtons.get(oldNav)||navButtons.get(screen),false);return;}
+    if(!putFocus(findCard(prior),true))enterMain()||navFocus();
+  }
+  function returned(){
+    lib=M.parseLibrary(bridge.library());
+    if(modal) {
+      const current=lib.history.find(x=>x.itemId===modal.id);
+      const label=dialog.querySelector('[role=status]');
+      if(current&&label)label.textContent=epTitle(current.episodeId)+(current.completed?' · 已看完':' · 已看 '+fmt(current.positionSeconds));
+      for(const b of dialog.querySelectorAll('[data-episode]')){
+        const ep=b.dataset.episode;
+        const saved=lib.history.find(x=>x.itemId===modal.id&&x.episodeId===ep);
+        b.querySelector('span').textContent=epTitle(ep)+(saved?(saved.completed?' · 完':' · '+fmt(saved.positionSeconds)):'');
+      }
+      queued=true;
+    }else update();
+  }
+  load();
+  if(data.some(x=>x.test)){
+    screens.push(['samples','本地样片','play']);
+    const b=button(null,'本地样片',()=>openScreen('samples'),'play');
+    b.dataset.area='nav';b.dataset.screen='samples';
+    b.addEventListener('focus',()=>{area='nav';navKey='samples';});
+    navButtons.set('samples',b); nav.appendChild(b);
+  }
+  render();enterMain()||navFocus();
+  window.LiteFlixTVHome={key,changed:update,returned,artworkEligible,
+    diagnostics:()=>({screen,area,opened:modal&&modal.id,group:document.activeElement.dataset.focusGroup||null,
+      active:document.activeElement.dataset.focusKey||document.activeElement.id,featuredIndex,
+      featureId:featured[featuredIndex]&&featured[featuredIndex].id,query,revision:doc.revision,
+      count:data.length,scroll:view.scrollTop,library:{favorites:lib.favorites.length,history:lib.history.length}})};
+})();

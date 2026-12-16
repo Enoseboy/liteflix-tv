@@ -1,0 +1,145 @@
+{
+  "nodePassed": 12,
+  "androidRuntime": false,
+  "verifiedOnlinePlayback": false,
+  "synthetic": [
+    {
+      "case": "packed",
+      "apkSha256": "dc69f9bffabb6d81a6071aa1f84a5b33fc3d8be0110757fa31c45e0bfc390292",
+      "validatedAssets": 5
+    },
+    {
+      "case": "ui-empty",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 56,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 56,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 56,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    }
+  ],
+  "sanitizedCatalog": [
+    {
+      "case": "packed",
+      "apkSha256": "dc69f9bffabb6d81a6071aa1f84a5b33fc3d8be0110757fa31c45e0bfc390292",
+      "validatedAssets": 5
+    },
+    {
+      "case": "ui-empty",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    }
+  ]
+}

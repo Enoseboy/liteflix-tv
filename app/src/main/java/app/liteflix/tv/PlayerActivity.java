@@ -1,0 +1,424 @@
+package app.liteflix.tv;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import androidx.media3.common.AudioAttributes;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.AssetDataSource;
+import androidx.media3.datasource.DataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.PlayerView;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+import static app.liteflix.tv.RemoteControls.Action;
+import static app.liteflix.tv.RemoteControls.Layer;
+
+@UnstableApi
+public final class PlayerActivity extends Activity {
+    private static final int[] MODES={AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM,AspectRatioFrameLayout.RESIZE_MODE_FILL};
+    private static final String[] MODE_NAMES={"原比例","裁边","拉伸"};
+    private static final float[] SPEEDS={1f,1.25f,1.5f,2f,.75f};
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final RemoteControls remote=new RemoteControls();
+    private PlayerView surface;
+    private TextView notice, info, clock, options;
+    private ProgressBar progress;
+    private LinearLayout bar;
+    private final TextView[] controls=new TextView[8];
+    private Library library;
+    private ExoPlayer player;
+    private PlaybackEvidence proof;
+    private String id;
+    private List<String> episodes;
+    private int episodeIndex,routeIndex,mode,speed;
+    private long generation,lastSaved,lastMotion,startAt,lastHintUntil,lastSeekAt;
+    private long lastObserved,playOrigin;
+    private boolean stopped,started,paused,failed,completed,subtitles=true;
+    private LocalRoute[] routes;
+    private LocalRoute route;
+    private int attempts;
+    private float scale;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        id=getIntent().getStringExtra("id");
+        String episode=getIntent().getStringExtra("episode");
+        if (!Policy.id(id)||!Policy.episode(episode)) { finish(); return; }
+        episodes=BundledSamples.episodes(id);
+        episodeIndex=episodes.indexOf(episode);
+        routes=BundledSamples.resolve(id,episode);
+        if(episodeIndex<0 || routes.length==0) { finish(); return; }
+        library=new Library(this);
+        scale=getResources().getDisplayMetrics().widthPixels/1920f;
+        buildUi();
+    }
+
+    private int px(int dp) { return Math.max(1,Math.round(dp*scale)); }
+    private TextView label(int size) {
+        TextView v=new TextView(this);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(size));
+        v.setTextColor(Color.WHITE);
+        v.setGravity(Gravity.CENTER);
+        v.setIncludeFontPadding(false);
+        v.setPadding(px(14),px(12),px(14),px(12));
+        return v;
+    }
+    private FrameLayout.LayoutParams edge(int gravity) {
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-2,-2,gravity);
+        p.setMargins(px(78),px(53),px(78),px(53));
+        return p;
+    }
+    private void buildUi() {
+        FrameLayout root=new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        surface=new PlayerView(this);
+        surface.setUseController(false);
+        surface.setResizeMode(MODES[0]);
+        surface.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
+        if(surface.getSubtitleView()!=null) surface.getSubtitleView().setBottomPaddingFraction(.2f);
+        root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        info=label(32);
+        info.setBackgroundColor(0xd91a2838);
+        root.addView(info,edge(Gravity.TOP|Gravity.START));
+        notice=label(30);
+        notice.setBackgroundColor(0xdf0d1926);
+        root.addView(notice,edge(Gravity.CENTER));
+        bar=new LinearLayout(this);
+        bar.setOrientation(LinearLayout.VERTICAL);
+        bar.setBackgroundColor(0xea0e1825);
+        bar.setPadding(px(28),px(16),px(28),px(24));
+        clock=label(24);
+        clock.setGravity(Gravity.START);
+        bar.addView(clock);
+        progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(10000);
+        bar.addView(progress,new LinearLayout.LayoutParams(-1,px(14)));
+        LinearLayout row=new LinearLayout(this);
+        row.setPadding(0,px(14),0,0);
+        for(int i=0;i<controls.length;i++) {
+            controls[i]=label(26);
+            controls[i].setSingleLine(true);
+            row.addView(controls[i],new LinearLayout.LayoutParams(0,px(72),1));
+        }
+        bar.addView(row);
+        FrameLayout.LayoutParams bottom=edge(Gravity.BOTTOM);
+        bottom.width=-1;
+        root.addView(bar,bottom);
+        options=label(30);
+        options.setBackgroundColor(0xf0152536);
+        options.setPadding(px(46),px(27),px(46),px(27));
+        root.addView(options,edge(Gravity.CENTER));
+        setContentView(root);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN|
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    }
+    @Override protected void onStart() {
+        super.onStart();
+        if (routes==null || routes.length==0) return;
+        stopped=false;
+        if(started) paused=true;
+        started=true;
+        attempts=0;
+        load(routeIndex,library.resume(routes[routeIndex]));
+        ui.post(timer);
+    }
+    @Override protected void onPause() {
+        if (player!=null) {
+            paused=true;
+            player.pause();
+            save();
+            screen(false);
+        }
+        super.onPause();
+    }
+    @Override protected void onStop() {
+        stopped=true;
+        ui.removeCallbacksAndMessages(null);
+        dispose();
+        super.onStop();
+    }
+    private void screen(boolean on) {
+        if(on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+    private void debug(String message) { if(BuildConfig.DEBUG) Log.i("LiteFlixTV",message); }
+    private void hint(String text,int ms) {
+        notice.setText(text);
+        lastHintUntil=SystemClock.elapsedRealtime()+ms;
+        notice.setVisibility(View.VISIBLE);
+    }
+    private void save() {
+        if(proof!=null && proof.earned()>0) {
+            library.confirm(route,proof);
+            lastSaved=proof.earned();
+        }
+    }
+    private void dispose() {
+        ++generation;
+        if(player!=null) {
+            screen(false);
+            save();
+            if(proof!=null) proof.release();
+            surface.setPlayer(null);
+            player.release();
+            player=null;
+            proof=null;
+        }
+    }
+    private void load(int line,long offset) {
+        if(stopped || line<0 || line>=routes.length) return;
+        dispose();
+        final long token=generation;
+        route=routes[line];
+        routeIndex=line;
+        attempts++;
+        long resume=offset>=0 && offset<route.durationMs ? offset:0;
+        lastSaved=-1; lastObserved=-1; playOrigin=resume; completed=false; failed=false;
+        proof=new PlaybackEvidence(route,resume);
+        lastMotion=startAt=SystemClock.elapsedRealtime();
+        hint("正在准备  ·  "+route.label,1800);
+        try {
+            // Strictly asset-only: neither media, captions nor an HLS subresource can use HTTP.
+            DataSource.Factory source=() -> new AssetDataSource(getApplicationContext());
+            player=new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(source)).build();
+            final ExoPlayer active=player;
+            active.setAudioAttributes(AudioAttributes.DEFAULT,true);
+            surface.setPlayer(active);
+            active.addListener(new Player.Listener() {
+                private boolean current() { return !stopped && generation==token && player==active; }
+                @Override public void onIsPlayingChanged(boolean playing) {
+                    if (!current()) return;
+                    proof.playing(playing);
+                    if(!playing) save();
+                    screen(playing);
+                    lastMotion=SystemClock.elapsedRealtime();
+                    paint();
+                }
+                @Override public void onRenderedFirstFrame() {
+                    if (!current()) return;
+                    proof.rendered();
+                    lastHintUntil=0;
+                    debug("first-frame line="+line+" episode="+(episodeIndex+1)+" start="+resume);
+                }
+                @Override public void onPositionDiscontinuity(Player.PositionInfo oldPos, Player.PositionInfo newPos,int reason) {
+                    if (current()) proof.seek(newPos.positionMs);
+                }
+                @Override public void onPlaybackStateChanged(int state) {
+                    if(!current()) return;
+                    if (state==Player.STATE_READY && !route.durationMatches(active.getDuration())) {
+                        ui.post(() -> { if(current()) fail("时长不匹配",token); });
+                    } else if(state==Player.STATE_ENDED) {
+                        proof.endNormally();
+                        completed=true;
+                        screen(false);
+                        save();
+                        hint("播放结束  ·  确定重播  /  返回详情",60000);
+                        debug("ended confirmed="+proof.complete()+" last="+proof.earned());
+                    }
+                    paint();
+                }
+                @Override public void onPlayerError(PlaybackException e) {
+                    if(!current()) return;
+                    debug("player-error "+e.getErrorCodeName());
+                    ui.post(() -> { if(current()) fail("线路不可用",token); });
+                }
+            });
+            active.setVideoFrameMetadataListener((ptsUs,releaseNs,format,mediaFormat) -> ui.post(() -> {
+                if(stopped || generation!=token || player!=active) return;
+                if(!active.isPlaying() || paused) return;
+                proof.frame(ptsUs,active.getCurrentPosition(),active.getDuration());
+                long earned=proof.earned();
+                if(earned>=0 && earned!=lastObserved) {
+                    lastMotion=SystemClock.elapsedRealtime();
+                    if(lastObserved<0) {
+                        debug("motion-confirmed ms="+earned+" "+format.width+"x"+format.height);
+                        save();
+                    }
+                    lastObserved=earned;
+                    if(Math.abs(earned-lastSaved)>=2000) save();
+                }
+            }));
+            MediaItem.Builder item=new MediaItem.Builder().setMediaId(route.identity())
+                    .setUri("asset:///"+route.path).setMimeType(route.hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP4);
+            if(route.captions!=null) {
+                item.setSubtitleConfigurations(Collections.singletonList(
+                        new MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse("asset:///"+route.captions))
+                                .setMimeType(MimeTypes.TEXT_VTT).setLanguage("zh")
+                                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()));
+            }
+            active.setMediaItem(item.build(),resume);
+            active.setPlaybackSpeed(SPEEDS[speed]);
+            applySubtitles();
+            active.setPlayWhenReady(!paused);
+            active.prepare();
+        } catch (RuntimeException e) {
+            debug("setup-failed "+e.getClass().getSimpleName());
+            fail("播放器初始化失败",token);
+        }
+        paint();
+    }
+    private void fail(String reason,long token) {
+        if(token!=generation||stopped||failed) return;
+        if(attempts<routes.length) {
+            int next=(routeIndex+1)%routes.length;
+            debug("fallback cause="+reason+" from="+routeIndex+" to="+next);
+            switchLine(next);
+            hint(reason+"，已切至备用线路",2200);
+        } else {
+            dispose();
+            failed=true;
+            hint(reason+"  ·  确定重试  /  返回详情",60000);
+            paint();
+        }
+    }
+    private void switchLine(int target) {
+        long resume=proof!=null && proof.earned()>=0 ? proof.earned() : playOrigin;
+        load(target,route.compatible(routes[target])?resume:0);
+    }
+    private void episode(int target) {
+        if(target<0||target>=episodes.size()||target==episodeIndex) return;
+        LocalRoute[] next=BundledSamples.resolve(id,episodes.get(target));
+        if(next.length==0) {hint("该集尚未接入线路",1800);return;}
+        episodeIndex=target; routes=next;
+        attempts=0; paused=false;
+        load(0,library.resume(next[0]));
+    }
+    private void applySubtitles() {
+        if(player==null) return;
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,!subtitles).build());
+    }
+    private void seek(long delta) {
+        if(player==null) return;
+        long p=Math.max(0,Math.min(route.durationMs-900,player.getCurrentPosition()+delta));
+        proof.seek(p);
+        player.seekTo(p);
+        lastMotion=SystemClock.elapsedRealtime();
+        hint((delta>0?"快进":"快退")+" 10 秒   "+time(p),1000);
+        debug("seek target="+p+" committed="+proof.earned());
+    }
+    private void toggle(boolean play) {
+        if(failed||completed) {
+            if(!play) return;
+            attempts=0; paused=false;
+            load(routeIndex,completed?0:library.resume(route));
+            return;
+        }
+        if(player==null)return;
+        paused=!play;
+        if(play) { player.play(); lastMotion=SystemClock.elapsedRealtime(); }
+        else { player.pause(); save(); }
+        hint(play?"继续播放":"已暂停",1000);
+        debug(play?"play":"pause");
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        int key=event.getKeyCode();
+        if(!handles(key)||routes==null||stopped) return super.dispatchKeyEvent(event);
+        if(event.getAction()!=KeyEvent.ACTION_DOWN) return true;
+        long now=SystemClock.elapsedRealtime();
+        if((key==21||key==22||key==89||key==90)&&event.getRepeatCount()>0&&now-lastSeekAt<180) return true;
+        lastSeekAt=now;
+        Action a=remote.input(key,event.getRepeatCount(),now);
+        switch(a) {
+            case PLAY: toggle(true); break;
+            case PAUSE: toggle(false); break;
+            case TOGGLE: toggle(paused||failed||completed||player==null||!player.getPlayWhenReady()); break;
+            case REWIND: seek(-10000); break;
+            case FORWARD: seek(10000); break;
+            case PREVIOUS: episode(episodeIndex-1); break;
+            case NEXT: episode(episodeIndex+1); break;
+            case CHOOSE_EPISODE: remote.choose(a,episodeIndex,episodes.size());break;
+            case CHOOSE_ROUTE: remote.choose(a,routeIndex,routes.length);break;
+            case CONFIRM:
+                if(remote.chooserKind==Action.CHOOSE_EPISODE) episode(remote.choice);
+                else if(remote.choice!=routeIndex) { attempts=0; switchLine(remote.choice); }
+                break;
+            case SUBTITLES:
+                if(route.captions==null) hint("暂无字幕",1200);
+                else {subtitles=!subtitles; applySubtitles();} break;
+            case ASPECT:mode=(mode+1)%MODES.length;surface.setResizeMode(MODES[mode]);break;
+            case SPEED: speed=(speed+1)%SPEEDS.length; if(player!=null)player.setPlaybackSpeed(SPEEDS[speed]);break;
+            case EXIT: finish();return true;
+            default:break;
+        }
+        paint();
+        return true;
+    }
+    private boolean handles(int k) {
+        return KeyMap.action(k)!=null||k==126||k==127||k==87||k==88||k==89||k==90;
+    }
+    private final Runnable timer=new Runnable() {
+        @Override public void run() {
+            if(stopped)return;
+            long now=SystemClock.elapsedRealtime();
+            remote.expire(now);
+            if(player!=null&&!paused&&!completed&&!failed&&player.getPlayWhenReady()
+                    && player.getPlaybackSuppressionReason()==Player.PLAYBACK_SUPPRESSION_REASON_NONE
+                    && now-lastMotion>18000) fail("长时间没有画面",generation);
+            paint();
+            ui.postDelayed(this,350);
+        }
+    };
+    private String time(long ms) { return String.format(Locale.US,"%02d:%02d",ms/60000,(ms/1000)%60); }
+    private void paint() {
+        if(stopped||route==null) return;
+        long now=SystemClock.elapsedRealtime();
+        boolean panel=remote.layer==Layer.BAR, chooser=remote.layer==Layer.CHOOSER;
+        if (failed) notice.setText("播放失败  ·  确定重试  /  返回详情");
+        else if (completed) notice.setText("播放结束  ·  确定重播  /  返回详情");
+        else if (paused && now>=lastHintUntil) notice.setText("已暂停");
+        else if (!paused && now>=lastHintUntil && player!=null &&
+                player.getPlaybackState()==Player.STATE_BUFFERING) notice.setText("正在缓冲");
+        boolean buffering=player!=null&&player.getPlaybackState()==Player.STATE_BUFFERING;
+        notice.setVisibility(!chooser&&(paused||failed||completed||buffering||now<lastHintUntil)?View.VISIBLE:View.GONE);
+        info.setVisibility(remote.layer==Layer.INFO?View.VISIBLE:View.GONE);
+        if(remote.layer==Layer.INFO) info.setText(getString(R.string.player_info,route.title,episodeIndex+1,route.label));
+        bar.setVisibility(panel?View.VISIBLE:View.GONE);
+        options.setVisibility(chooser?View.VISIBLE:View.GONE);
+        if(chooser) {
+            StringBuilder msg=new StringBuilder(remote.chooserKind==Action.CHOOSE_EPISODE?"选择剧集":"切换线路");
+            int first=Math.max(0,Math.min(remote.choice-3,remote.count-7));
+            for(int i=first; i<Math.min(remote.count,first+7);i++) {
+                msg.append("\n\n").append(remote.choice==i?"▶   ":"     ");
+                msg.append(remote.chooserKind==Action.CHOOSE_EPISODE?"第 "+(i+1)+" 集":routes[i].label);
+            }
+            options.setText(msg);
+        }
+        if(!panel)return;
+        long pos=player==null?0:Math.max(0,player.getCurrentPosition());
+        clock.setText(getString(R.string.player_clock,route.title,episodeIndex+1,time(pos),time(route.durationMs),route.label));
+        progress.setProgress((int)Math.min(10000L,10000L*pos/route.durationMs));
+        String[] labels={"退 10 秒",failed?"重试":completed?"重播":paused?"继续":"暂停","进 10 秒","选集","线路",
+                route.captions==null?"无字幕":subtitles?"字幕 开":"字幕 关",MODE_NAMES[mode],SPEEDS[speed]+" ×"};
+        for(int i=0;i<controls.length;i++) {
+            boolean selected=remote.focus==i;
+            controls[i].setText(labels[i]);
+            controls[i].setTextColor(selected?0xff0f2230:0xffeaf2ff);
+            controls[i].setBackgroundColor(selected?0xff98efdf:Color.TRANSPARENT);
+        }
+    }
+}
