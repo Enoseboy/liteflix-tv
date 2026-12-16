@@ -150,6 +150,12 @@ def run(browser,w,dpr,case):
     elif case=='resize-failure':
         assert_loaded(p,'wide')
         p.set_viewport_size({'width':3840,'height':2160})
+        # The initial networkidle may already be true: wait for the actual UHD
+        # request callback, not the transient gap between clearing and reloading.
+        for _ in range(280):
+            if asset('uhd') in hits: break
+            p.wait_for_timeout(50)
+        assert asset('uhd') in hits
         p.wait_for_function("""()=>!document.querySelector('.hero-art') &&
             document.querySelector('.stage-poster .cover-local') &&
             document.querySelector('.stage-poster').offsetWidth>0""",timeout=14000)

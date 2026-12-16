@@ -73,9 +73,10 @@ final class Library {
         }
         return 0;
     }
-    void confirm(LocalRoute route, PlaybackEvidence proof) {
+    // Accepted in process; apply() is not by itself proof of disk durability.
+    boolean confirm(LocalRoute route, PlaybackEvidence proof) {
         long ms=proof.earned();
-        if (ms<=0 || ms>route.durationMs || !proof.matches(route)) return;
+        if (ms<=0 || ms>route.durationMs || !proof.matches(route)) return false;
         synchronized (LOCK) {
             try {
                 JSONArray old=read("history");
@@ -88,7 +89,8 @@ final class Library {
                     if(row!=null&&!same(row,route.id,route.episode)) keep.put(row);
                 }
                 write("history",keep);
-            } catch (JSONException ignored) { /* fixed fields only; a corrupt row must not crash playback */ }
+                return true;
+            } catch (JSONException ignored) { return false; }
         }
     }
 }

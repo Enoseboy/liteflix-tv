@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "case": "packaged-local-qa-visual",
+  "apkSha256": "c3bca6a98b03e712bd2942ad502553e3b3bb6231ff822c55f0df51fb0d336b8a",
+  "images": {
+    "cover": "b2db89f9ba258ad3bd6ca9bb8282da09c2eb2f7108d004a1943688374880a5da",
+    "wide": "689bbdbfc2843f1595c166b805644149c2c34a8f967b14c47b5c08b438a1c657",
+    "uhd": "5adbd035502b4c2859eef1e6ce1bb60692dbdf3bcb3ef3940cdab6ca60ca68b8"
+  },
+  "fakeDirectory": true,
+  "androidRuntime": false,
+  "online": false,
+  "physicalTv": false,
+  "version": "159.0.8154.107",
+  "runner": "Python Playwright 1.62.0",
+  "generator": "Node Playwright 1.62.1",
+  "regeneratedByteForByte": true,
+  "checks": [
+    {
+      "viewport": 960,
+      "dpr": 2,
+      "case": "normal",
+      "natural": [
+        1920,
+        1080
+      ],
+      "needed": [
+        1558,
+        403
+      ],
+      "dpadRoundTrip": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1280,
+      "dpr": 1,
+      "case": "normal",
+      "natural": [
+        1920,
+        1080
+      ],
+      "needed": [
+        1039,
+        268
+      ],
+      "dpadRoundTrip": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "normal",
+      "natural": [
+        1920,
+        1080
+      ],
+      "needed": [
+        1560,
+        404
+      ],
+      "resizeRoundTrip": true,
+      "dpadRoundTrip": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 3840,
+      "dpr": 1,
+      "case": "normal",
+      "natural": [
+        3840,
+        2160
+      ],
+      "needed": [
+        3121,
+        807
+      ],
+      "dpadRoundTrip": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "corrupt",
+      "textAndUprightCover": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "missing",
+      "textAndUprightCover": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "portrait",
+      "textAndUprightCover": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 3840,
+      "dpr": 1,
+      "case": "undersized",
+      "textAndUprightCover": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "delay",
+      "staleIgnored": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "no-art",
+      "vectorFallback": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "legacy",
+      "vectorFallback": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "resize-failure",
+      "fallbackAfterResizeWithoutObserver": true,
+      "networkRequests": 0,
+      "errors": 0
+    },
+    {
+      "viewport": 1920,
+      "dpr": 1,
+      "case": "touch",
+      "emulatedTouchRoundTrip": true,
+      "networkRequests": 0,
+      "errors": 0
+    }
+  ],
+  "regenerationVerifiedOn": "B14; B15 image hashes unchanged"
+}

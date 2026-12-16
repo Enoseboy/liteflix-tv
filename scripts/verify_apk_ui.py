@@ -74,7 +74,9 @@ window.LiteFlixTV={
 })();
 """
 def shot(p,name):
-    if a.shots:p.screenshot(path=str(a.shots/(name+'.png')))
+    # A 4K PNG may spend longer than 2.5 s in the host encoder on a busy CI
+    # runner. Only the capture is exempt from the short interaction timeout.
+    if a.shots:p.screenshot(path=str(a.shots/(name+'.png')),timeout=20000)
 def state(p):return p.evaluate("window.LiteFlixTVHome.diagnostics()")
 def key(p,*seq):
     for s in seq:p.keyboard.press({'L':'ArrowLeft','R':'ArrowRight','D':'ArrowDown','U':'ArrowUp','OK':'Enter','B':'Escape'}.get(s,s))

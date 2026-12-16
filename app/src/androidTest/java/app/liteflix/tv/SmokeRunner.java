@@ -326,7 +326,7 @@ public final class SmokeRunner extends Instrumentation {
                 code=Activity.RESULT_OK;
                 return;
             }
-            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("recovery")||mode.equals("seek")||mode.equals("switch")))
+            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("recovery")||mode.equals("seek")||mode.equals("hold")||mode.equals("switch")))
                 throw new IllegalArgumentException("debug-fixtures-only");
             db=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
             JSONObject before=row(db,ep);
@@ -360,7 +360,10 @@ public final class SmokeRunner extends Instrumentation {
             note("earned-motion="+firstMs.get()+"->"+lastMs.get());
             result.putBoolean("motionAfterRetry",retries>0);
             if(retries>0)result.putString("failure","initial-playback-failed");
-            else {
+            // A late manual retry is still a failed first play. If motion was
+            // actually earned, retain an independent checkpoint without converting
+            // the canceled result into a successful run.
+            {
                 HistoryExitProbe checkpoint=new HistoryExitProbe(this,player,db,ep,result);
                 if(mode.equals("switch")){
                     testChangeLine();
@@ -368,9 +371,11 @@ public final class SmokeRunner extends Instrumentation {
                 } else if(mode.equals("seek")){
                     new SeekProbe(this,player,result,db).exercise();
                     checkpoint.pauseCheckpoint();
-                } else if(mode.equals("player1"))checkpoint.pauseCheckpoint();
+                } else if(mode.equals("hold"))checkpoint.awaitExternalStop(firstMs.get(),lastMs.get());
+                else if(mode.equals("player1"))checkpoint.pauseCheckpoint();
                 else if(mode.equals("player2"))checkpoint.whileRunning();
-                code=Activity.RESULT_OK;
+                if(result.containsKey("exitPolicy"))result.putBoolean("rowObservedAfterRetry",retries>0);
+                if(retries==0)code=Activity.RESULT_OK;
             }
         } catch(Exception e) {
             note("failed "+e.getClass().getSimpleName());

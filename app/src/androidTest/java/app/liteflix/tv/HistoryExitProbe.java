@@ -54,6 +54,31 @@ final class HistoryExitProbe {
         checkpoint("remote-pause-then-instrumentation-finish");
     }
 
+    /**
+     * Optional, explicit test-runner mode. Only exposes a paused, earned checkpoint
+     * for observing process loss from the outside. No shell command, finish, extra
+     * preference write or forced sync here. Only an independent readback is evidence.
+     */
+    void awaitExternalStop(long first,long later) throws InterruptedException,JSONException {
+        if(first<=0 || later-first<1500 || !"s1:e2".equals(episode))
+            throw new IllegalStateException("hold-needs-real-motion");
+        pauseCheckpoint();
+        Bundle checkpoint=new Bundle();
+        checkpoint.putString("marker","lf-signal-b-paused");
+        checkpoint.putBoolean("afterRetry",result.getBoolean("motionAfterRetry"));
+        checkpoint.putLong("firstMs",first);
+        checkpoint.putLong("laterMs",later);
+        checkpoint.putLong("positionMs",result.getLong("finalPositionMs"));
+        checkpoint.putLong("revisionMs",result.getLong("finalRevisionMs"));
+        checkpoint.putBoolean("completed",result.getBoolean("exitComplete"));
+        checkpoint.putInt("process",android.os.Process.myPid());
+        // A status code is NOT a pass. The external observer must verify a new
+        // app process and compare the stored position, timestamp and completion.
+        owner.sendStatus(41,checkpoint);
+        Thread.sleep(180_000L);
+        throw new IllegalStateException("no-external-stop");
+    }
+
     void remoteBack() throws InterruptedException,JSONException {
         AtomicBoolean accepted=new AtomicBoolean();
         owner.runOnMainSync(()->{

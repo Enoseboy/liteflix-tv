@@ -59,7 +59,8 @@ public final class PlayerActivity extends Activity {
     private String id,requestedEpisode;
     private List<String> episodes;
     private int episodeIndex,routeIndex,mode,speed;
-    private long generation,lastSaved,lastHintUntil,lastSeekAt;
+    private long generation,lastHintUntil,lastSeekAt;
+    private HistoryWritePolicy historyWrites=new HistoryWritePolicy();
     private PlaybackWatch clockWatch;
     private final ResumeGate gate=new ResumeGate();
     private long lastObserved,playOrigin;
@@ -232,11 +233,13 @@ public final class PlayerActivity extends Activity {
         lastHintUntil=SystemClock.elapsedRealtime()+ms;
         notice.setVisibility(View.VISIBLE);
     }
-    private void save() {
-        if(proof!=null && proof.earned()>0) {
-            library.confirm(route,proof);
-            lastSaved=proof.earned();
-        }
+    private void save() { save(true); }
+    private void save(boolean boundary) {
+        if(proof==null)return;
+        long ms=proof.earned();
+        boolean done=proof.complete();
+        if(!historyWrites.due(ms,done,boundary))return;
+        if(library.confirm(route,proof))historyWrites.staged(ms,done);
     }
     private void dispose() {
         gate.discard();
@@ -262,7 +265,7 @@ public final class PlayerActivity extends Activity {
         routeIndex=line;
         attempts++;
         long resume=offset>=0 && offset<route.durationMs ? offset:0;
-        lastSaved=-1; lastObserved=-1; playOrigin=resume; completed=false; failed=false; incompleteEnd=false;
+        historyWrites=new HistoryWritePolicy(); lastObserved=-1; playOrigin=resume; completed=false; failed=false; incompleteEnd=false;
         final PlaybackEvidence segment=new PlaybackEvidence(route,resume);
         proof=segment;
         final PlaybackWatch attempt=new PlaybackWatch(timeoutMs);
@@ -372,10 +375,9 @@ public final class PlayerActivity extends Activity {
                         gate.proved();
                         if(lastObserved<0) {
                             debug("motion-confirmed ms="+earned+" "+format.width+"x"+format.height+" elapsedMs="+attempt.elapsed(now));
-                            save();
                         }
                         lastObserved=earned;
-                        if(Math.abs(earned-lastSaved)>=2000) save();
+                        save(false);
                     }
                 });
             });
