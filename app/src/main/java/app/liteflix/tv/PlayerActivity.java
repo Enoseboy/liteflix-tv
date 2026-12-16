@@ -45,6 +45,7 @@ public final class PlayerActivity extends Activity {
             AspectRatioFrameLayout.RESIZE_MODE_ZOOM,AspectRatioFrameLayout.RESIZE_MODE_FILL};
     private static final String[] MODE_NAMES={"原比例","裁边","拉伸"};
     private PlaybackDefaults defaults;
+    private LocalSignalSession local;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final RemoteControls remote=new RemoteControls();
     private PlayerView surface;
@@ -187,6 +188,11 @@ public final class PlayerActivity extends Activity {
         if(!pendingStart || stopped || !foreground || isFinishing() || !hasWindowFocus())return;
         pendingStart=false;
         debug("player-window-ready graceMs="+timeoutMs);
+        if(BundledSamples.lab(id,requestedEpisode)){
+            if(local==null)local=BundledSamples.openLab(this);
+            local.start();
+            return;
+        }
         if(!resolveOnce()){finish();return;}
         if(surface==null)buildUi();
         attempts=0;
@@ -196,6 +202,7 @@ public final class PlayerActivity extends Activity {
     };
     @Override protected void onPause() {
         foreground=false;
+        if(local!=null)local.pause();
         if (player!=null) {
             paused=true;
             clockWatch.pause(SystemClock.elapsedRealtime(),true);
@@ -209,6 +216,7 @@ public final class PlayerActivity extends Activity {
         stopped=true;
         pendingStart=false;
         ui.removeCallbacksAndMessages(null);
+        if(local!=null)local.stop();
         dispose();
         super.onStop();
     }
@@ -437,6 +445,7 @@ public final class PlayerActivity extends Activity {
         debug(play?"play":"pause");
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if(local!=null && !stopped)return local.key(event)||super.dispatchKeyEvent(event);
         int key=event.getKeyCode();
         if(!handles(key)||stopped) return super.dispatchKeyEvent(event);
         if(event.getAction()!=KeyEvent.ACTION_DOWN) return true;

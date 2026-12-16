@@ -220,6 +220,60 @@ public final class SmokeRunner extends Instrumentation {
         result.putBoolean("noWebViewCreated",true);
         result.putBoolean("unchangedHistory",true);
     }
+    // Observe only the lab's visible TV badges and the lack of VOD-history writes.
+    private void requireAir(String channel,String state,long waitMs) throws InterruptedException {
+        long end=SystemClock.elapsedRealtime()+waitMs;
+        while(SystemClock.elapsedRealtime()<end) {
+            AtomicBoolean resultOk=new AtomicBoolean();
+            AtomicBoolean unavailable=new AtomicBoolean();
+            runOnMainSync(()->{
+                if(player==null || player.isFinishing() || !player.hasWindowFocus())return;
+                View layout=player.getWindow().getDecorView();
+                String message=visibleLabel(layout,"本地双台实验");
+                if(!message.contains("非在线直播")||!message.contains(channel))return;
+                if(message.contains("未起播"))unavailable.set(true);
+                if(message.contains(state))resultOk.set(true);
+            });
+            if(unavailable.get())throw new IllegalStateException("local-live-no-motion");
+            if(resultOk.get())return;
+            Thread.sleep(350L);
+        }
+        throw new IllegalStateException("local-live-timeout");
+    }
+    private void localBroadcast(Context target)throws InterruptedException {
+        SharedPreferences db=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
+        String history=db.getString("history","[]");
+        player=startActivitySync(new Intent(target,PlayerActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("id","tv:lf-broadcast-lab")
+                .putExtra("episode","s1:e1"));
+        requireAir("01   潮汐信号","画面推进中",125000L);
+        result.putBoolean("A",true);
+        note("A advancing; down to B");
+        runOnMainSync(()->key(player,KeyEvent.KEYCODE_DPAD_DOWN));
+        requireAir("02   海岛信号","画面推进中",60000L);
+        result.putBoolean("B",true);
+        note("B advancing; pause and select A");
+        runOnMainSync(()->key(player,KeyEvent.KEYCODE_MEDIA_PAUSE));
+        requireAir("02   海岛信号","已暂停",7000L);
+        runOnMainSync(()->{
+            key(player,KeyEvent.KEYCODE_DPAD_LEFT);
+            key(player,KeyEvent.KEYCODE_DPAD_UP);
+            key(player,KeyEvent.KEYCODE_DPAD_CENTER);
+        });
+        requireAir("01   潮汐信号","画面推进中",60000L);
+        result.putBoolean("returnA",true);
+        AtomicBoolean back=new AtomicBoolean();
+        runOnMainSync(()->{
+            key(player,KeyEvent.KEYCODE_BACK);
+            back.set(player.isFinishing());
+        });
+        if(!back.get())throw new IllegalStateException("local-live-back");
+        waitForIdleSync();
+        if(!history.equals(db.getString("history","[]")))throw new IllegalStateException("local-live-history");
+        result.putBoolean("unchangedHistory",true);
+        result.putBoolean("networkChannel",false);
+        note("local A-B-A / no VOD history");
+    }
     @Override public void onStart() {
         began=SystemClock.elapsedRealtime();
         int code=Activity.RESULT_CANCELED;
@@ -231,6 +285,12 @@ public final class SmokeRunner extends Instrumentation {
         };
         try {
             if(!"app.liteflix.tv.debug".equals(target.getPackageName()))throw new IllegalArgumentException("wrong-target");
+            if(mode.equals("live")){
+                result.putString("mode",mode);
+                localBroadcast(target);
+                code=Activity.RESULT_OK;
+                return;
+            }
             if(mode.equals("pages")){
                 result.putString("mode",mode);
                 rejectedPages(target);

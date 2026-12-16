@@ -14,6 +14,12 @@ final class BundledSamples {
     static final String TITLE = "潮汐信号";
     private static final List<String> EPS = Collections.unmodifiableList(Arrays.asList("s1:e1","s1:e2"));
 
+    static boolean lab(String id,String episode) {
+        return AirWindow.LAB.equals(id) && "s1:e1".equals(episode);
+    }
+    @androidx.media3.common.util.UnstableApi
+    static LocalSignalSession openLab(android.app.Activity owner){return new AirSession(owner);}
+
     static RecoveryMenu.Sample[] recovery() {
         return new RecoveryMenu.Sample[] {
                 new RecoveryMenu.Sample(ID,EPS.get(1),"本地样片 02  ·  720p MP4"),
@@ -51,6 +57,8 @@ final class BundledSamples {
         items.put(new JSONObject().put("id",STUB).put("title","海上来信").put("type","movies")
                 .put("genre","未接入线路").put("date","2026").put("keywords","haishanglaixin hslx")
                 .put("summary","该测试条目只有资料，未提供播放线路。查看详情不会生成观看历史。"));
+        doc.put("localAction",new JSONObject().put("id",AirWindow.LAB).put("episode","s1:e1")
+                .put("label","双频道切台实验").put("note","两套原创合成信号，不是在线频道"));
         doc.put("debugIds",new JSONArray().put(ID).put(STUB));
         if (isolated) {
             doc.put("featured",new JSONArray().put(ID).put(STUB));

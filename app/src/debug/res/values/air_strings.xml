@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="air_local_status">"本地双台实验  /  非在线直播      %1$s      %2$s\n上下换台    ·    左键选台    ·    返回退出"</string>
+</resources>

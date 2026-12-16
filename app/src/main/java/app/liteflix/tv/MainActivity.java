@@ -246,8 +246,9 @@ public final class MainActivity extends Activity {
     @androidx.media3.common.util.UnstableApi
     private boolean requestPlay(WebView owner,String id,String episode) {
         if (!resumed || closing || owner!=web || !Policy.id(id) || !Policy.episode(episode)
-                || !directory.episodes(id).contains(episode)
-                || BundledSamples.resolve(id,episode).length==0 || !opening.compareAndSet(false,true)) return false;
+                || (!BundledSamples.lab(id,episode) && (!directory.episodes(id).contains(episode)
+                    || BundledSamples.resolve(id,episode).length==0))
+                || !opening.compareAndSet(false,true)) return false;
         // Never start the player inside a D-pad key-up dispatch; let the UI
         // acknowledge the outgoing key before asking Android to transfer focus.
         main.post(() -> {

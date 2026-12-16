@@ -829,7 +829,19 @@
     else if(screen==='mine')makeMine();
     else if(screen==='search')view.appendChild(makeSearch());
     else if(screen==='settings')makeSettings();
-    else if(screen==='samples')view.appendChild(row('debug','本地验证',data.filter(d=>d.test)));
+    else if(screen==='samples'){
+      view.appendChild(row('debug','本地验证',data.filter(d=>d.test)));
+      if(doc.localAction){
+        const test=doc.localAction;
+        const status=el('span','sync-badge',test.note);
+        const lab=button('pill shelf-link',test.label,()=>{
+          const ok=bridge.play(test.id,test.episode);
+          status.textContent=ok?'已请求本地播放器，不计入观看历史。':'无法启动本地测试。';
+        },'play');
+        markFocusable(lab,'lab','lab|air');
+        append(view,lab,status);
+      }
+    }
     else if(screen==='favorites'){
       const items=lib.favorites.map(id=>byKey.get(id)).filter(Boolean);
       view.appendChild(items.length?row('favorites','我的收藏',items):empty(

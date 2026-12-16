@@ -59,7 +59,7 @@ window.LiteFlixTV={
    if(v.type!=='series')return '["s1:e1"]';
    for(const [s,n] of Object.entries(v.seasonCounts||{}))for(let i=1;i<=n;i++)eps.push('s'+s+':e'+i);
    return JSON.stringify(eps);},
- play:(id,ep)=>{window.calls.push(['play',id,ep]);return id==='tv:lf-local-signal';},
+ play:(id,ep)=>{window.calls.push(['play',id,ep]);return id==='tv:lf-local-signal'||(id==='tv:lf-broadcast-lab'&&ep==='s1:e1'&&!!doc.localAction);},
  openOfficialPage:(...args)=>{window.calls.push(['official',...args]);return args.length===1 && !doc.blockOfficial &&
    doc.items.some(v=>v.id===args[0]&&v.type==='live'&&v.routeKind==='PAGE'&&v.officialPage===true&&!v.restricted);},
  toggleFavorite:id=>{const fav=doc.library.favorites;const at=fav.indexOf(id);
@@ -283,6 +283,10 @@ def discovery_check(p,data,w):
     assert '片库版本' in p.locator('.classification-note').text_content()
     shot(p,'taxonomy-'+str(w))
     key(p,'B','R','OK');assert state(p)['screen']=='samples'
+    key(p,'D');assert state(p)['active']=='lab|air'
+    before_lab=p.evaluate('testState.library&&JSON.stringify(testState.library)')
+    key(p,'OK');assert p.evaluate('calls')[-1]==['play','tv:lf-broadcast-lab','s1:e1']
+    assert p.evaluate('testState.library&&JSON.stringify(testState.library)')==before_lab
     key(p,'B');shot(p,'mine-'+str(w))
     assert state(p)['active']=='mine|samples'
     key(p,'B','U','R');assert selected(p,'aggregate')=='live'
@@ -293,7 +297,7 @@ def discovery_check(p,data,w):
     assert selected(p,'days')==date
     assert all(choice_visible(p,k) for k in ('years','months','days'))
     assert p.locator('#view').evaluate('s=>s.scrollWidth<=s.clientWidth+1')
-    log('discovery',viewport=w,liveGroups=len(groups),officialIdHandoffs=inspected,actualPageFetch=False,allListPagesTraversed=(w==1920),movies=len(films),series=len(series),library=len(all_ids),live=len(channels),
+    log('discovery',viewport=w,localLabIdOnly=True,liveGroups=len(groups),officialIdHandoffs=inspected,actualPageFetch=False,allListPagesTraversed=(w==1920),movies=len(films),series=len(series),library=len(all_ids),live=len(channels),
         ranks=rank_total,topics=len(topics),topicRowsTraversed=topic_total,calendarDate=date,
         unclassified=[n for n,v in data['sections'].items() if v['state']=='unclassified'],
         realPlaybackClaim=False,errorCount=0)
@@ -418,6 +422,7 @@ def case(browser,w,dpr,kind):
     data=readData() if kind=='catalog' else {'schema':1,'items':[],'rails':[],'featured':[]}
     if kind!='empty':
         data['debugIds']=[sample['id'],stub['id']]
+        data['localAction']={'id':'tv:lf-broadcast-lab','episode':'s1:e1','label':'双频道切台实验','note':'两套原创合成信号，不是在线频道'}
         data['items']+=[sample,stub]
         if kind=='isolated':
             data['featured']=data['debugIds']

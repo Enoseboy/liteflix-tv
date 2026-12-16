@@ -145,8 +145,14 @@
       if(item.type!=='live'&&!item.test&&!featured.some(x=>x.id===item.id))featured.push(item);
     }
     const details=derive(model,map,data);
+    const action=model.localAction||{};
+    const localAction=data.some(x=>x.test && x.sample) && valid(action.id) &&
+      action.id.startsWith('tv:lf-') && !map.has(action.id) && action.episode==='s1:e1' &&
+      txt(action.label) && txt(action.note)?
+      {id:action.id,episode:action.episode,label:txt(action.label).slice(0,24),note:txt(action.note).slice(0,80)}:null;
     return {data,map,rails,featured,sections:details.sections,discovery:details.discovery,all:details.all,
       defaultState:details.defaultState,lib:parseLibrary(model.library),ready:model.schema===1,
+      localAction,
       counts:model.catalogStatus||{},revision:txt(model.revision),version:txt(model.version),
       refreshing:model.refreshing===true,pinyin:model.pinyin===true};
   }
