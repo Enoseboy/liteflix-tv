@@ -63,7 +63,7 @@ public final class PlayerActivity extends Activity {
     private PlaybackWatch clockWatch;
     private final ResumeGate gate=new ResumeGate();
     private long lastObserved,playOrigin;
-    private boolean stopped,started,paused,failed,completed,subtitles=true;
+    private boolean stopped,started,paused,failed,completed,incompleteEnd,subtitles=true;
     private LocalRoute[] routes;
     private LocalRoute route;
     private int attempts;
@@ -262,8 +262,9 @@ public final class PlayerActivity extends Activity {
         routeIndex=line;
         attempts++;
         long resume=offset>=0 && offset<route.durationMs ? offset:0;
-        lastSaved=-1; lastObserved=-1; playOrigin=resume; completed=false; failed=false;
-        proof=new PlaybackEvidence(route,resume);
+        lastSaved=-1; lastObserved=-1; playOrigin=resume; completed=false; failed=false; incompleteEnd=false;
+        final PlaybackEvidence segment=new PlaybackEvidence(route,resume);
+        proof=segment;
         final PlaybackWatch attempt=new PlaybackWatch(timeoutMs);
         clockWatch=attempt;
         final long requested=SystemClock.elapsedRealtime();
@@ -334,11 +335,16 @@ public final class PlayerActivity extends Activity {
                         ui.post(() -> { if(current()) fail("时长不匹配",token); });
                     } else if(state==Player.STATE_ENDED) {
                         proof.endNormally();
-                        completed=true;
+                        completed=proof.complete();
                         screen(false);
                         save();
-                        hint("播放结束  ·  确定重播  /  返回详情",60000);
-                        debug("ended confirmed="+proof.complete()+" last="+proof.earned());
+                        if(completed) hint("播放结束  ·  确定重播  /  返回详情",60000);
+                        else {
+                            // STATE_ENDED is not evidence that the last requested segment played.
+                            // Keep the proven checkpoint and offer a viewer-controlled retry.
+                            incompleteEnd=failed=true;
+                        }
+                        debug("ended confirmed="+completed+" last="+proof.earned());
                     }
                     paint();
                 }
@@ -353,23 +359,26 @@ public final class PlayerActivity extends Activity {
                     });
                 }
             });
-            active.setVideoFrameMetadataListener((ptsUs,releaseNs,format,mediaFormat) -> ui.post(() -> {
-                if(stopped || generation!=token || player!=active) return;
-                if(!active.isPlaying() || paused) return;
-                long now=SystemClock.elapsedRealtime();
-                if(attempt.due(now))return;
-                proof.frame(ptsUs,active.getCurrentPosition(),active.getDuration());
-                long earned=proof.earned();
-                if(earned>=0 && earned!=lastObserved && attempt.accept(now)) {
-                    gate.proved();
-                    if(lastObserved<0) {
-                        debug("motion-confirmed ms="+earned+" "+format.width+"x"+format.height+" elapsedMs="+attempt.elapsed(now));
-                        save();
+            active.setVideoFrameMetadataListener((ptsUs,releaseNs,format,mediaFormat) -> {
+                final long serial=segment.stamp();
+                ui.post(() -> {
+                    if(stopped || generation!=token || player!=active || serial!=segment.stamp()) return;
+                    if(!active.isPlaying() || paused) return;
+                    long now=SystemClock.elapsedRealtime();
+                    if(attempt.due(now))return;
+                    segment.posted(serial,ptsUs,active.getCurrentPosition(),active.getDuration());
+                    long earned=proof.earned();
+                    if(earned>=0 && earned!=lastObserved && attempt.accept(now)) {
+                        gate.proved();
+                        if(lastObserved<0) {
+                            debug("motion-confirmed ms="+earned+" "+format.width+"x"+format.height+" elapsedMs="+attempt.elapsed(now));
+                            save();
+                        }
+                        lastObserved=earned;
+                        if(Math.abs(earned-lastSaved)>=2000) save();
                     }
-                    lastObserved=earned;
-                    if(Math.abs(earned-lastSaved)>=2000) save();
-                }
-            }));
+                });
+            });
             MediaItem.Builder item=new MediaItem.Builder().setMediaId(route.identity())
                     .setUri("asset:///"+route.path).setMimeType(route.hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP4);
             if(route.captions!=null) {
@@ -447,7 +456,7 @@ public final class PlayerActivity extends Activity {
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT,!subtitles).build());
     }
     private void seek(long delta) {
-        if(player==null) return;
+        if(player==null || failed || completed) return;
         long p=Math.max(0,Math.min(route.durationMs-900,player.getCurrentPosition()+delta));
         proof.seek(p);
         player.seekTo(p);
@@ -553,6 +562,7 @@ public final class PlayerActivity extends Activity {
         boolean waiting=gate.pending();
         if(waiting)notice.setText(gate.connected()?(paused?"信号已恢复  ·  按播放继续":"信号已恢复  ·  准备重试"):
                 paused?"读取中断  ·  已暂停":"读取中断  ·  正在等候信号");
+        else if (incompleteEnd) notice.setText("未确认播完  ·  确定重试  /  返回详情");
         else if (failed) notice.setText("播放失败  ·  确定重试  /  返回详情");
         else if (completed) notice.setText("播放结束  ·  确定重播  /  返回详情");
         else if (paused && now>=lastHintUntil) notice.setText("已暂停");

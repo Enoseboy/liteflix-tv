@@ -326,7 +326,7 @@ public final class SmokeRunner extends Instrumentation {
                 code=Activity.RESULT_OK;
                 return;
             }
-            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("recovery")||mode.equals("switch")))
+            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("recovery")||mode.equals("seek")||mode.equals("switch")))
                 throw new IllegalArgumentException("debug-fixtures-only");
             db=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
             JSONObject before=row(db,ep);
@@ -365,6 +365,9 @@ public final class SmokeRunner extends Instrumentation {
                 if(mode.equals("switch")){
                     testChangeLine();
                     checkpoint.remoteBack();
+                } else if(mode.equals("seek")){
+                    new SeekProbe(this,player,result,db).exercise();
+                    checkpoint.pauseCheckpoint();
                 } else if(mode.equals("player1"))checkpoint.pauseCheckpoint();
                 else if(mode.equals("player2"))checkpoint.whileRunning();
                 code=Activity.RESULT_OK;

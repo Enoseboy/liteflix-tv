@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "variant": "debug",
+  "package": "app.liteflix.tv.debug",
+  "versionCode": 10000,
+  "versionName": "1.0.0-debug",
+  "minSdk": 23,
+  "targetSdk": 34,
+  "bytes": 7337146,
+  "sha256": "feae27166f8f3125115f94c455866003f918787ebc03a1fa56ebcc946618a18b",
+  "signatureSchemes": [
+    "v1",
+    "v2"
+  ],
+  "debugCertSha256": "bb253f4bb51713982ed95a6fb6fc75c870a611fd14c96237a46b3243da9bc8a4",
+  "permissions": [
+    "android.permission.INTERNET"
+  ],
+  "tvBanner": [
+    320,
+    180
+  ],
+  "assetsCompared": 34,
+  "unitTests": {
+    "app.liteflix.tv.AirProgressTest": 3,
+    "app.liteflix.tv.AirRemoteTest": 3,
+    "app.liteflix.tv.AirWindowTest": 4,
+    "app.liteflix.tv.ControlledAssetReadTest": 2,
+    "app.liteflix.tv.NativeBoundaryTest": 15,
+    "app.liteflix.tv.PlaybackContinuityTest": 14,
+    "app.liteflix.tv.PlaybackDefaultsTest": 2,
+    "app.liteflix.tv.PlaybackWatchTest": 5,
+    "app.liteflix.tv.RecoveryMenuTest": 6,
+    "app.liteflix.tv.RemoteScopeTest": 8,
+    "app.liteflix.tv.ResumeGateTest": 9,
+    "app.liteflix.tv.RouteInventoryTest": 3,
+    "app.liteflix.tv.data.CatalogDiscoveryTest": 18,
+    "app.liteflix.tv.data.CatalogRepositoryTest": 17,
+    "app.liteflix.tv.data.CatalogStoreTest": 5,
+    "app.liteflix.tv.data.CmsMatcherTest": 6,
+    "app.liteflix.tv.data.OfficialPageTest": 4,
+    "app.liteflix.tv.data.ReleaseCheckTest": 7
+  },
+  "lintErrors": 0,
+  "lintWarnings": [
+    "OldTargetApi",
+    "UnusedAttribute",
+    "RedundantLabel",
+    "GradleDependency",
+    "DiscouragedApi",
+    "DiscouragedApi",
+    "DiscouragedApi",
+    "IconMissingDensityFolder"
+  ],
+  "runtimeTest": false,
+  "productionSignature": false,
+  "onlinePlaybackTest": false
+}
