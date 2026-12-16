@@ -104,5 +104,49 @@ class Readbacks(unittest.TestCase):
             compare(raw+b"INSTRUMENTATION_RESULT: failure=no-external-stop\n",home(),True)
 
 
+
+class Presentation(unittest.TestCase):
+    def valid(self,**override):
+        value=dict(mode="presentation",pausedAtExit="true",
+                   exitPolicy="remote-pause-then-instrumentation-finish",selectedZh="true",
+                   subtitleViewLaidOut="true",trackUnselected="true",cuesCleared="true",
+                   reselectedZh="true",samePresentationPlayer="true",presentationObserved="true",
+                   pixelsCompared="false",speedRatioTimed="false",cueBeforeMs="3567",cueBefore="1",
+                   presentationPauseMs="3600",cueAfterMs="4200",cueAfter="2",
+                   rateTrace="100-125-150-200-75-100",resizeTrace="fit-zoom-fill-fit",
+                   playingRatePercent="125")
+        return before(**dict(value,**override))
+
+    def test_same_caption_over_two_frames_allowed_and_right_episode_checked(self):
+        fresh=home(episode1Ms="4458",episode1RevisionMs="25000",episode2Ms="9213")
+        out=compare(self.valid(cueBeforeMs="3150",presentationPauseMs="3300",
+                               cueAfterMs="3799",cueAfter="1"),fresh)
+        self.assertTrue(out["exactRowMatch"])
+        self.assertEqual("episode1",out["episode"])
+        self.assertFalse(compare(self.valid(),home())["samePosition"])
+
+    def test_track_without_correct_cue_is_not_enough(self):
+        for k in ("subtitleViewLaidOut","selectedZh","trackUnselected","cuesCleared",
+                  "reselectedZh","presentationObserved","samePresentationPlayer","pausedAtExit"):
+            with self.subTest(key=k), self.assertRaises(BadProbe):
+                compare(self.valid(**{k:"false"}),home())
+
+    def test_cue_number_and_end_gaps_are_strict(self):
+        for ms,n in (("3900","1"),("3999","1"),("4200","1"),("7900","2"),
+                     ("47900","12"),("48000","13")):
+            with self.subTest(ms=ms), self.assertRaises(BadProbe):
+                compare(self.valid(cueAfterMs=ms,cueAfter=n),home())
+
+    def test_stalled_paused_stale_or_backwards_is_not_reselect(self):
+        for ms in ("3100","3400","3600","3899"):
+            with self.subTest(ms=ms), self.assertRaises(BadProbe):
+                compare(self.valid(cueAfterMs=ms,cueAfter="1"),home())
+
+    def test_speed_or_pixels_need_independent_measurement(self):
+        for field in (dict(rateTrace="100-125-100"),dict(resizeTrace="zoom-fill-fit"),
+                      dict(playingRatePercent="100"),dict(pixelsCompared="true"),dict(speedRatioTimed="true")):
+            with self.subTest(changed=field), self.assertRaises(BadProbe):
+                compare(self.valid(**field),home())
+
 if __name__=="__main__":
     unittest.main()

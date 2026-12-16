@@ -283,7 +283,7 @@ public final class SmokeRunner extends Instrumentation {
         began=SystemClock.elapsedRealtime();
         int code=Activity.RESULT_CANCELED;
         Context target=getTargetContext();
-        final String ep="player1".equals(mode)?"s1:e1":"s1:e2";
+        final String ep=("player1".equals(mode)||"presentation".equals(mode))?"s1:e1":"s1:e2";
         SharedPreferences db=null;
         ControlledAssetRead interrupted=null;
         SharedPreferences.OnSharedPreferenceChangeListener observer=(prefs,key)-> {
@@ -326,7 +326,7 @@ public final class SmokeRunner extends Instrumentation {
                 code=Activity.RESULT_OK;
                 return;
             }
-            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("recovery")||mode.equals("seek")||mode.equals("hold")||mode.equals("switch")))
+            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("recovery")||mode.equals("seek")||mode.equals("hold")||mode.equals("presentation")||mode.equals("switch")))
                 throw new IllegalArgumentException("debug-fixtures-only");
             db=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
             JSONObject before=row(db,ep);
@@ -370,6 +370,9 @@ public final class SmokeRunner extends Instrumentation {
                     checkpoint.remoteBack();
                 } else if(mode.equals("seek")){
                     new SeekProbe(this,player,result,db).exercise();
+                    checkpoint.pauseCheckpoint();
+                } else if(mode.equals("presentation")){
+                    new PresentationProbe(this,player,result).exercise();
                     checkpoint.pauseCheckpoint();
                 } else if(mode.equals("hold"))checkpoint.awaitExternalStop(firstMs.get(),lastMs.get());
                 else if(mode.equals("player1"))checkpoint.pauseCheckpoint();

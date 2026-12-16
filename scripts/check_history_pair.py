@@ -19,6 +19,7 @@ POLICIES={
     "player1":("remote-pause-then-instrumentation-finish","pausedAtExit"),
     "player2":("instrumentation-finish",None),
     "recovery":("remote-pause-then-instrumentation-finish","sourceResumed"),
+    "presentation":("remote-pause-then-instrumentation-finish","pausedAtExit"),
     "seek":("remote-pause-then-instrumentation-finish","realMotionAfterSeek"),
     "switch":("remote-back-destroyed","activityDestroyed"),
 }
@@ -64,6 +65,26 @@ def boolean(obj,key):
     return obj[key]=="true"
 
 
+def presentation(event):
+    # Local authored VTT: 12 cues, each four seconds apart, 100-ms gaps.
+    # Both observations must match the current Media3 cue and media position.
+    require(all(boolean(event,k) for k in (
+        "selectedZh","subtitleViewLaidOut","trackUnselected","cuesCleared","reselectedZh",
+        "samePresentationPlayer","presentationObserved")),"incomplete presentation")
+    require(not boolean(event,"pixelsCompared") and not boolean(event,"speedRatioTimed"),
+            "unsupported presentation claim")
+    require(event.get("rateTrace")=="100-125-150-200-75-100" and
+            event.get("resizeTrace")=="fit-zoom-fill-fit" and
+            integer(event,"playingRatePercent")==125,"missing resize/rate observation")
+    for k in ("cueBefore","cueAfter"):
+        ms=integer(event,k+"Ms")
+        require(ms<48000 and ms%4000<3900 and integer(event,k)==1+ms//4000,
+                "cue does not match the timed text")
+    origin=integer(event,"presentationPauseMs")
+    require(integer(event,"cueBeforeMs")<=origin and origin+300<=integer(event,"cueAfterMs"),
+            "no measured progress after re-enabling text")
+
+
 def compare(raw,stored,hold=False,after_retry=False):
     event=decode(raw,"STATUS" if hold else "RESULT",after_retry)
     home=decode(stored,"RESULT")
@@ -94,6 +115,8 @@ def compare(raw,stored,hold=False,after_retry=False):
         require(event.get("exitPolicy")==policy and not boolean(event,"diskReadBack"),"wrong exit or readback policy")
         if flag:
             require(boolean(event,flag),"probe condition missing")
+        if mode=="presentation":
+            presentation(event)
         if mode=="switch":
             require(boolean(event,"switchConfirmed"),"line switch not proved")
         if mode in ("seek","recovery"):
@@ -105,7 +128,7 @@ def compare(raw,stored,hold=False,after_retry=False):
         pos=integer(event,"finalPositionMs")
         revision=integer(event,"finalRevisionMs")
         done=boolean(event,"exitComplete")
-    episode="episode1" if mode=="player1" else "episode2"
+    episode="episode1" if mode in ("player1","presentation") else "episode2"
     value=integer(home,episode+"Ms")
     date=integer(home,episode+"RevisionMs")
     state=boolean(home,episode+"Complete")

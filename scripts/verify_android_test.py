@@ -28,7 +28,7 @@ def verify(root, build_tools):
     check(not apk_contains(apk, marker), "runner must not be embedded in target APK")
     check(apk_contains(test, marker), "test APK lacks SmokeRunner")
     for private in (b"Lapp/liteflix/tv/HistoryExitProbe;",b"lf-signal-b-paused",
-                    b"no-external-stop"):
+                    b"no-external-stop",b"Lapp/liteflix/tv/PresentationProbe;",b"samePresentationPlayer"):
         check(not apk_contains(apk,private) and apk_contains(test,private),
               "exit observer must occur in the separate test package only")
     tree = ET.parse(root / "app/build/intermediates/packaged_manifests/debugAndroidTest"
@@ -57,7 +57,8 @@ def verify(root, build_tools):
           "test and target must be signed by the same debug certificate")
     return {"schema": 1, "target": debug["package"], "targetSha256": debug["sha256"],
             "runner": runner, "runnerSha256": hashlib.sha256(test.read_bytes()).hexdigest(),
-            "companionPermissions": [], "holdMarkerTestOnly": True, "embeddedInTarget": False, "runtimeVerified": False}
+            "companionPermissions": [], "holdMarkerTestOnly": True, "presentationTestOnly": True,
+             "embeddedInTarget": False, "runtimeVerified": False}
 
 
 if __name__ == "__main__":
