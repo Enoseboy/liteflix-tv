@@ -87,6 +87,29 @@ public final class CatalogRepositoryTest {
         throw new AssertionError(name);
     }
 
+    @Test public void clearDiskCachePreservesPinnedStateAndUnrelatedFiles() throws Exception {
+        Snapshot previous=repo.refresh(false);
+        File preferences=new File(dir,"tv_library.xml");
+        assertTrue(preferences.createNewFile());
+        assertTrue(new File(dir,"sources.v1.pending").createNewFile());
+        assertTrue(repo.clearDiskCache());
+        assertTrue(preferences.isFile());
+        assertFalse(new File(dir,"sources.v1.pending").exists());
+        assertEquals(previous.revision(),repo.snapshot().revision());
+        assertTrue(previous.toCompactJson().getJSONArray("items").length()>0);
+        assertEquals(0,open().snapshot().toCompactJson().getJSONArray("items").length());
+        assertTrue(repo.clearDiskCache());
+        assertEquals(previous.revision(),repo.refresh(true).revision());
+    }
+    @Test public void evictionDoesNotRecurseIntoReplacementDirectories() throws Exception {
+        File wrong=new File(dir,"live.v1.cache");
+        assertTrue(wrong.mkdir());
+        File child=new File(wrong,"keep");
+        assertTrue(child.createNewFile());
+        assertFalse(repo.clearDiskCache());
+        assertTrue(child.exists());
+    }
+
     @Test public void coldOfflineDoesNotInventData() throws Exception {
         assertEquals(0, calls);
         failure = new IOException("do not print secretXYZ");

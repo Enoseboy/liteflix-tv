@@ -166,3 +166,21 @@ button:focus,input:focus{outline:calc(3 * var(--u)) solid var(--amber);outline-o
 .card:focus .card-info small{color:#294252}
 .stage-poster small,.stage-poster b{z-index:1}
 @supports not (aspect-ratio:1){.rail .card{height:calc(394 * var(--u))}}
+
+/* D-pad settings: fixed tap targets, stable rows, no live remote links. */
+.sync-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-gap:calc(19 * var(--u))}
+.sync-row{grid-template-columns:auto 1fr;grid-gap:calc(13 * var(--u));padding:calc(25 * var(--u));border:1px solid #2a3a4b}
+.sync-row h2,.sync-title{margin:0;font-size:calc(27 * var(--u));font-weight:690}
+.sync-row .sync-badge{color:var(--cyan);justify-self:end;font-size:calc(22 * var(--u))}
+.sync-row .sync-total{font-size:calc(58 * var(--u));font-weight:700;font-variant-numeric:tabular-nums}
+.sync-helper{align-self:center;text-align:right}
+.sync-whole{display:block;grid-column:1 / -1;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.sync .actions{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;justify-content:start;grid-gap:calc(16 * var(--u));padding:calc(5 * var(--u)) 0;align-items:center}
+.sync-note{line-height:1.4;margin:calc(10 * var(--u)) 0}
+.sync-title{margin:calc(29 * var(--u)) 0 calc(10 * var(--u))}
+.sync-about{border-radius:calc(16 * var(--u));background:#172331;padding:calc(19 * var(--u)) calc(25 * var(--u))}
+.sync-about .tv-version{color:var(--cyan);font-size:calc(23 * var(--u))}
+.release-link,.release-copy{overflow-wrap:anywhere;line-height:1.4;color:#d4e2f2;font-size:calc(20 * var(--u));margin:calc(8 * var(--u)) 0 0}
+.release-link{color:#9adfdb;font-family:monospace}
+.sync .default-row .pill{min-width:calc(190 * var(--u))}
+@supports not (width:clamp(1px,2px,3px)){:root{--u:.0520833vw}}

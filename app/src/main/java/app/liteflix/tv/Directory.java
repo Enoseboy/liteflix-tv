@@ -53,6 +53,10 @@ final class Directory {
             publish(source.snapshot());
         }
     }
+    boolean evictDiskOnly() {
+        open();
+        return source.clearDiskCache();
+    }
     void refresh(boolean force) {
         open();
         publish(source.refresh(force));

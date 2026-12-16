@@ -99,6 +99,16 @@ public final class CatalogRepository {
         }
     }
 
+    /**
+     * Evict cache files only, never the in-memory catalogue currently in use or personal data.
+     * Serialize with refresh so a partial write cannot accidentally reappear after eviction.
+     */
+    public boolean clearDiskCache() {
+        if (!refreshing.compareAndSet(false,true)) return false;
+        try { return store.evict(); }
+        finally { refreshing.set(false); }
+    }
+
     private Slot update(Document doc, Slot old) {
         byte[] bytes;
         try {

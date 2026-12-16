@@ -100,6 +100,19 @@ final class CatalogStore {
         }
     }
 
+    /** Only evict our own three disk records and their unfinished temporary files. */
+    boolean evict() {
+        boolean ok=true;
+        for (Document d : Document.values()) {
+            for (File file : new File[]{path(d), new File(dir,d.key()+".v1.pending")}) {
+                try {
+                    if (file.exists() && (!file.isFile() || !file.delete())) ok=false;
+                } catch (SecurityException denied) { ok=false; }
+            }
+        }
+        return ok;
+    }
+
     void write(Document doc, long saved, byte[] body) throws IOException {
         if (body.length == 0 || body.length > doc.maxBytes) throw new IOException("size");
         if (!dir.isDirectory() && !dir.mkdirs() && !dir.isDirectory()) throw new IOException("directory");

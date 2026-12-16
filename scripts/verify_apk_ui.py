@@ -48,6 +48,7 @@ const doc=__MODEL__;
 const empty={favorites:[],history:[]};
 window.calls=[];
 window.testState=doc;
+window.testSettings={defaults:{aspect:0,speed:0,caption:0,size:0},cache:'idle',update:{state:'idle'}};
 window.LiteFlixTV={
  bootstrap:()=>JSON.stringify(doc),library:()=>JSON.stringify(doc.library||empty),
  episodes:id=>{const v=doc.items.find(x=>x.id===id),eps=[];if(!v)return '[]';
@@ -58,6 +59,10 @@ window.LiteFlixTV={
  toggleFavorite:id=>{const fav=doc.library.favorites;const at=fav.indexOf(id);
    if(at>=0)fav.splice(at,1);else fav.push(id);return true;},
  forgetHistory:(id,ep)=>{doc.library.history=doc.library.history.filter(h=>h.itemId!==id||h.episodeId!==ep);return true;},
+ settings:()=>JSON.stringify(testSettings),
+ cycleDefault:key=>{window.calls.push(['cycle',key]);testSettings.defaults[key]++;return true;},
+ checkUpdate:()=>{window.calls.push(['check']);testSettings.update={state:'checking'};return true;},
+ clearCatalogCache:()=>{window.calls.push(['clearCache']);testSettings.cache='ok';return true;},
  refresh:()=>{window.calls.push(['refresh']);return true;}
 };
 })();
@@ -102,6 +107,24 @@ def case(browser,w,dpr,kind):
         key(p,'OK')
         assert p.evaluate('calls')==[['refresh']]
         shot(p,'empty-settings')
+        assert p.locator('.sync-summary').evaluate('x=>x.scrollWidth<=x.clientWidth+1')
+        key(p,'R','OK');assert p.evaluate('calls')==[['refresh']]
+        key(p,'L','R','OK');assert p.evaluate('calls')==[['refresh']]
+        key(p,'OK');assert p.evaluate('calls')[-1]==['clearCache']
+        assert p.locator(':focus').get_attribute('data-focus-key')=='settings|clear'
+        key(p,'D','OK');assert p.evaluate('calls')[-1]==['cycle','speed']
+        assert '1.25' in p.locator(':focus').text_content()
+        key(p,'D','OK','OK');assert p.evaluate("calls.filter(c=>c[0]==='check').length")==1
+        p.evaluate("""testSettings.update={state:'new',version:'1.1.0',size:7340032,
+            notes:'<img src=x onerror=alert(1)>',url:'https://example.invalid/test.apk'};
+            window.LiteFlixTVHome.settingsChanged()""")
+        assert p.locator('.sync-about img,.sync-about a').count()==0
+        assert '7.00 MiB' in p.locator('.sync-about [role=status]').text_content()
+        assert '1.1.0' in p.locator('.sync-about [role=status]').text_content()
+        assert p.locator(':focus').get_attribute('data-focus-key')=='settings|version'
+        p.evaluate("testSettings.update={state:'invalid'};window.LiteFlixTVHome.settingsChanged()")
+        assert p.locator('.release-link').count()==0
+        key(p,'B');assert state(p)['area']=='nav'
     else:
         assert state(p)['group']=='hero'
         assert p.locator('.rail').count()<=3

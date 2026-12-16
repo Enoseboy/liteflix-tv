@@ -41,7 +41,7 @@ public final class PlayerActivity extends Activity {
     private static final int[] MODES={AspectRatioFrameLayout.RESIZE_MODE_FIT,
             AspectRatioFrameLayout.RESIZE_MODE_ZOOM,AspectRatioFrameLayout.RESIZE_MODE_FILL};
     private static final String[] MODE_NAMES={"原比例","裁边","拉伸"};
-    private static final float[] SPEEDS={1f,1.25f,1.5f,2f,.75f};
+    private PlaybackDefaults defaults;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final RemoteControls remote=new RemoteControls();
     private PlayerView surface;
@@ -73,6 +73,10 @@ public final class PlayerActivity extends Activity {
         routes=BundledSamples.resolve(id,episode);
         if(episodeIndex<0 || routes.length==0) { finish(); return; }
         library=new Library(this);
+        defaults=PlaybackDefaults.read(this);
+        mode=defaults.aspect;
+        speed=defaults.speed;
+        subtitles=defaults.subtitles();
         scale=getResources().getDisplayMetrics().widthPixels/1920f;
         buildUi();
     }
@@ -97,9 +101,12 @@ public final class PlayerActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
         surface=new PlayerView(this);
         surface.setUseController(false);
-        surface.setResizeMode(MODES[0]);
+        surface.setResizeMode(MODES[mode]);
         surface.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING);
-        if(surface.getSubtitleView()!=null) surface.getSubtitleView().setBottomPaddingFraction(.2f);
+        if(surface.getSubtitleView()!=null) {
+            surface.getSubtitleView().setBottomPaddingFraction(.2f);
+            surface.getSubtitleView().setFixedTextSize(TypedValue.COMPLEX_UNIT_PX,px(Math.round(1080*defaults.fontFraction())));
+        }
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         info=label(32);
         info.setBackgroundColor(0xd91a2838);
@@ -179,14 +186,16 @@ public final class PlayerActivity extends Activity {
     }
     private void dispose() {
         ++generation;
+        if (proof!=null) {
+            save();
+            proof.release();
+            proof=null;
+        }
         if(player!=null) {
             screen(false);
-            save();
-            if(proof!=null) proof.release();
             surface.setPlayer(null);
             player.release();
             player=null;
-            proof=null;
         }
     }
     private void load(int line,long offset) {
@@ -271,7 +280,7 @@ public final class PlayerActivity extends Activity {
                                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()));
             }
             active.setMediaItem(item.build(),resume);
-            active.setPlaybackSpeed(SPEEDS[speed]);
+            active.setPlaybackSpeed(PlaybackDefaults.rate(speed));
             applySubtitles();
             active.setPlayWhenReady(!paused);
             active.prepare();
@@ -296,7 +305,9 @@ public final class PlayerActivity extends Activity {
         }
     }
     private void switchLine(int target) {
-        long resume=proof!=null && proof.earned()>=0 ? proof.earned() : playOrigin;
+        if(target<0 || target>=routes.length || route==null) return;
+        long resume=failed ? library.resume(route) :
+                proof!=null && proof.earned()>=0 ? proof.earned() : playOrigin;
         load(target,route.compatible(routes[target])?resume:0);
     }
     private void episode(int target) {
@@ -361,7 +372,7 @@ public final class PlayerActivity extends Activity {
                 if(route.captions==null) hint("暂无字幕",1200);
                 else {subtitles=!subtitles; applySubtitles();} break;
             case ASPECT:mode=(mode+1)%MODES.length;surface.setResizeMode(MODES[mode]);break;
-            case SPEED: speed=(speed+1)%SPEEDS.length; if(player!=null)player.setPlaybackSpeed(SPEEDS[speed]);break;
+            case SPEED: speed=PlaybackDefaults.nextSpeed(speed); if(player!=null)player.setPlaybackSpeed(PlaybackDefaults.rate(speed));break;
             case EXIT: finish();return true;
             default:break;
         }
@@ -413,7 +424,7 @@ public final class PlayerActivity extends Activity {
         clock.setText(getString(R.string.player_clock,route.title,episodeIndex+1,time(pos),time(route.durationMs),route.label));
         progress.setProgress((int)Math.min(10000L,10000L*pos/route.durationMs));
         String[] labels={"退 10 秒",failed?"重试":completed?"重播":paused?"继续":"暂停","进 10 秒","选集","线路",
-                route.captions==null?"无字幕":subtitles?"字幕 开":"字幕 关",MODE_NAMES[mode],SPEEDS[speed]+" ×"};
+                route.captions==null?"无字幕":subtitles?"字幕 开":"字幕 关",MODE_NAMES[mode],PlaybackDefaults.rate(speed)+" ×"};
         for(int i=0;i<controls.length;i++) {
             boolean selected=remote.focus==i;
             controls[i].setText(labels[i]);

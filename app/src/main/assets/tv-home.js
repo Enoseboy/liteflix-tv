@@ -357,7 +357,7 @@
   }
   function makeSearch() {
     const form=el('form','query-row');
-    const input=el('input');input.id='query';input.type='search';input.placeholder='中文片名、别名或数字';input.value=query;
+    const input=el('input');input.id='query';input.type='search';input.placeholder=doc.pinyin?'中文、拼音、首字母或数字':'中文片名、别名或数字';input.value=query;
     input.setAttribute('aria-label','搜索片名或别名');
     markFocusable(input,'query','query|text');
     const open=button('pill primary','屏幕键盘',()=>openKeyboard(input),'search');
@@ -439,27 +439,95 @@
     const matches=list.filter(x=>fields.every(([k])=>!values[k]||x[k]===values[k]));
     pageRows(view,kind,matches,kind==='live'?'频道清单':'完整片库');
   }
+  function settingsChanged(){
+    if(screen!=='settings'||modal||typing)return;
+    const selected=document.activeElement.dataset.focusKey;
+    const oldTop=view.scrollTop;
+    // Do not deserialize the catalogue or reset shelves during an independent settings update.
+    const navWasActive=area==='nav';
+    const prior=view.querySelector('.sync');
+    if(!prior)return;
+    prior.remove();makeSettings();
+    if(!navWasActive)putFocus(findCard(selected)||view.querySelector('[data-entry]'),false);
+    view.scrollTop=oldTop;
+  }
   function makeSettings(){
     const panel=el('div','sync');
+    const controls=M.parse(bridge.settings())||{};
+    const settings=controls.defaults||{};
+    const updateInfo=controls.update||{};
+    const details=el('div','sync-summary');
+    const field=(group,key,label,run,accent)=>{
+      const selector=button('pill'+(accent?' primary':''),label,run);
+      return markFocusable(selector,group,'settings|'+key);
+    };
     for(const [id,name] of [['catalog','点播片库'],['sources','点播站点'],['live','直播频道']]) {
       const x=doc.counts[id]||{};
       const row=el('section','sync-row');
       const total=typeof x.count==='number'?x.count:'–';
       const sync=x.lastSuccessMs?new Date(x.lastSuccessMs).toLocaleString():'还未成功';
       const state=x.error?({'network':'连接失败','invalid':'格式不符','older':'已拒绝旧版本','cache_read':'缓存异常',
-        'timeout':'连接超时','empty':'暂无缓存','cache_write':'缓存写入失败'}[x.error]||'同步异常'):
+        'timeout':'连接超时','empty':'暂无缓存','cache_write':'缓存写入失败','clock':'时间异常'}[x.error]||'同步异常'):
         x.stale?'等待更新':x.lastSuccessMs?'已同步':'暂无缓存';
-      append(row,el('b',null,name+'  /  '+total),el('span',null,doc.refreshing?'同步中…':state),
-        el('small',null,'上游检查：'+(x.checked||'暂无')+'　 本机成功：'+sync),
-        el('small',null,'版本：'+(x.version||'暂无')+(id==='catalog'?'':'　实际验证可播：'+(x.verifiedCount||0))));
-      panel.appendChild(row);
+      const measure=id==='catalog'?'目录资料，不代表可播':'已验证可播 '+(x.verifiedCount||0);
+      append(row,el('h2',null,name),el('span','sync-badge',doc.refreshing?'同步中…':state),
+        el('b','sync-total',String(total)),el('small','sync-helper',measure),
+        el('small','sync-whole','上游检查　'+(x.checked||'暂无')),
+        el('small','sync-whole','本机成功　'+sync),el('small','sync-whole','数据版本　'+(x.version||'暂无')));
+      details.appendChild(row);
     }
-    const b=button('pill primary',doc.refreshing?'正在同步…':'刷新目录和线路清单',()=>{
+    const b=field('settings','refresh',doc.refreshing?'正在同步…':'刷新清单',()=>{
       if(bridge.refresh()){b.querySelector('span').textContent='正在同步…';}
-    });
+    },true);
     b.dataset.entry='true';
-    panel.appendChild(markFocusable(b,'settings','settings|refresh'));
-    append(panel,el('p','sync-note','目录数量不等于可播放数量。刷新不修改手机资源，不会向网页开放播放器。'));
+    let armedAt=0;
+    const clear=field('settings','clear','清理片库缓存',()=>{
+      if(controls.cache==='busy')return;
+      const now=Date.now();
+      if(armedAt&&now>=armedAt&&now-armedAt<5500){
+        armedAt=0;
+        bridge.clearCatalogCache();
+        settingsChanged();
+      }else{
+        armedAt=now;clear.querySelector('span').textContent='再按确定清理';
+        setTimeout(()=>{if(armedAt===now){armedAt=0;clear.querySelector('span').textContent='清理片库缓存';}},5500);
+      }
+    });
+    clear.addEventListener('blur',()=>{armedAt=0;clear.querySelector('span').textContent='清理片库缓存';});
+    const cacheNote=({ok:'已清理磁盘目录缓存。本次已载入内容与收藏、历史均保留。',busy:'正在清理缓存…',
+      error:'部分缓存未清理，请稍后再试。'}[controls.cache]||'仅清理目录文件，不删除收藏、观看记录和偏好。');
+    const group=append(el('div','actions'),b,clear);
+    append(panel,details,group,el('p','sync-note',cacheNote));
+    const prefs=el('div','actions default-row');
+    for(const [key,label,options] of [
+        ['aspect','画面',['原比例','裁边','拉伸']],['speed','倍速',['1.0×','1.25×','1.5×','2.0×','0.75×']],
+        ['caption','字幕',['开启','关闭']],['size','字号',['标准','大','小']]]){
+      const title=label+' · '+(options[settings[key]]||options[0]);
+      const node=field('defaults',key,title,()=>{if(bridge.cycleDefault(key))settingsChanged();});
+      prefs.appendChild(node);
+    }
+    const pending=updateInfo.state==='checking';
+    const head=el('div','actions');
+    const check=field('version','version',pending?'正在检查…':'检查更新',()=>{
+      if(!pending && bridge.checkUpdate())settingsChanged();
+    });
+    append(head,check,el('span','tv-version','当前版本 '+(doc.version||'未知')));
+    const current=({'idle':'手动检查电视版更新，不会自动安装。','checking':'正在读取电视版发布说明…',
+      'absent':'暂未找到公开版本清单。','invalid':'发布信息校验失败，未展示下载地址。',
+      'network':'无法连接发布库，稍后可再试。','timeout':'检查超时，稍后可再试。',
+      'new':'发现新版本','same':'发布版与当前版本号相同','older':'发布版版本号较低，不建议降级'}[updateInfo.state]||'暂未获取发布信息。');
+    const packageInfo=['new','older','same'].includes(updateInfo.state)&&updateInfo.version&&Number.isFinite(updateInfo.size);
+    const status=el('p','sync-note',current+(packageInfo?'  ·  v'+updateInfo.version+'  ·  '+
+      (updateInfo.size/1048576).toFixed(2)+' MiB':''));
+    status.setAttribute('role','status');
+    const about=append(el('section','sync-about'),head,status);
+    if(packageInfo){
+      if(updateInfo.notes)about.appendChild(el('p','release-copy',updateInfo.notes));
+      if(updateInfo.url)about.appendChild(el('p','release-link',updateInfo.url));
+    }
+    append(panel,el('h2','sync-title','默认播放偏好'),prefs,
+      el('p','sync-note','新开播放器时生效。播放中临时调整，不会覆盖这里的默认值。'),
+      el('h2','sync-title','关于 LiteFlix TV'),about);
     view.appendChild(panel);
   }
   function render(){
@@ -687,7 +755,7 @@
     navButtons.set('samples',b); nav.appendChild(b);
   }
   render();enterMain()||navFocus();
-  window.LiteFlixTVHome={key,changed:update,returned,artworkEligible,
+  window.LiteFlixTVHome={key,changed:update,returned,settingsChanged,artworkEligible,
     diagnostics:()=>({screen,area,opened:modal&&modal.id,group:document.activeElement.dataset.focusGroup||null,
       active:document.activeElement.dataset.focusKey||document.activeElement.id,featuredIndex,
       featureId:featured[featuredIndex]&&featured[featuredIndex].id,query,revision:doc.revision,

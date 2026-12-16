@@ -14,6 +14,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.TextView;
 import android.widget.Toast;
+import app.liteflix.tv.data.ReleaseCheck;
+import org.json.JSONObject;
 import org.json.JSONArray;
 import org.json.JSONException;
 import java.io.ByteArrayInputStream;
@@ -30,6 +32,11 @@ public final class MainActivity extends Activity {
     private Library library;
     private final AtomicBoolean opening=new AtomicBoolean();
     private final AtomicBoolean syncing=new AtomicBoolean();
+    private final AtomicBoolean checking=new AtomicBoolean();
+    private final AtomicBoolean clearing=new AtomicBoolean();
+    private volatile String lastCheck="{\"state\":\"idle\"}";
+    private volatile String lastClear="idle";
+    private final ExecutorService releaseWorker=Executors.newSingleThreadExecutor();
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private volatile boolean resumed, closing;
     private boolean ready;
@@ -161,6 +168,42 @@ public final class MainActivity extends Activity {
             web.evaluateJavascript("window.LiteFlixTVHome."+event+"()",null);
     }
 
+    private boolean startCheck() {
+        if (closing || !resumed || !checking.compareAndSet(false,true)) return false;
+        try {
+            releaseWorker.execute(() -> {
+                try { lastCheck=ReleaseCheck.query(BuildConfig.VERSION_CODE); }
+                catch (RuntimeException e) { lastCheck="{\"state\":\"network\"}"; }
+                finally {
+                    checking.set(false);
+                    runOnUiThread(() -> tell("settingsChanged"));
+                }
+            });
+        } catch(java.util.concurrent.RejectedExecutionException shutdown) {
+            checking.set(false);
+            return false;
+        }
+        return true;
+    }
+
+    private boolean clearDiskCache() {
+        if (closing || !resumed || !clearing.compareAndSet(false,true)) return false;
+        try {
+            worker.execute(() -> {
+                try { lastClear=directory.evictDiskOnly()?"ok":"error"; }
+                catch (RuntimeException e) { lastClear="error"; }
+                finally {
+                    clearing.set(false);
+                    runOnUiThread(() -> tell("settingsChanged"));
+                }
+            });
+        } catch(java.util.concurrent.RejectedExecutionException shutdown) {
+            clearing.set(false);
+            return false;
+        }
+        return true;
+    }
+
     /** Arguments are validated here AND upon entering PlayerActivity. No URL parameter exists. */
     public final class Bridge {
         @JavascriptInterface public String bootstrap() {
@@ -200,6 +243,24 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public boolean forgetHistory(String id,String ep) {
             return resumed && !closing && library.forget(id,ep);
         }
+        @JavascriptInterface public String settings() {
+            if (closing) return "{}";
+            try {
+                return new JSONObject().put("defaults",PlaybackDefaults.read(MainActivity.this).json())
+                        .put("cache",clearing.get()?"busy":lastClear)
+                        .put("update",checking.get()?new JSONObject().put("state","checking"):new JSONObject(lastCheck))
+                        .toString();
+            } catch(JSONException bad) { return "{}"; }
+        }
+        @JavascriptInterface public boolean checkUpdate() { return startCheck(); }
+        @JavascriptInterface public boolean clearCatalogCache() { return clearDiskCache(); }
+        @JavascriptInterface public boolean cycleDefault(String name) {
+            if(closing || !resumed || name==null || name.length()>7) return false;
+            PlaybackDefaults next=PlaybackDefaults.read(MainActivity.this).changed(name);
+            if(next==null)return false;
+            next.write(MainActivity.this);
+            return true;
+        }
         @JavascriptInterface public boolean refresh() {
             return resumed && !closing && MainActivity.this.refresh(true);
         }
@@ -233,6 +294,7 @@ public final class MainActivity extends Activity {
         closing=true;
         ready=false;
         worker.shutdownNow();
+        releaseWorker.shutdownNow();
         if (web!=null) {
             web.removeJavascriptInterface("LiteFlixTV");
             web.stopLoading();
