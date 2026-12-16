@@ -1,0 +1,322 @@
+{
+  "schema": 1,
+  "scope": {
+    "device": "AOSP TV on x86 / API 30 / 1920x1080",
+    "cpu": "TCG software emulation (no KVM)",
+    "dayUtc": "2026-12-16",
+    "source": "debug packaged synthetic media only",
+    "externalPageLoaded": false,
+    "realChannelTested": false,
+    "hardwareTvTested": false,
+    "diagnosticTimeout": false,
+    "physicalRemoteTested": false,
+    "appPackage": "app.liteflix.tv.debug",
+    "startupLineBudgetMs": 18000,
+    "productionPackage": false,
+    "updatedDeviceSettings": false,
+    "manualSigkillTested": false,
+    "networkFaultTested": false,
+    "homeProbe": "Separate app process per read, no playback. Revisions in Unix milliseconds. Event markers filtered to this application. Process labels are ordinal not PIDs.",
+    "artifact": "B19 apk",
+    "runtimeEvidence": [
+      {
+        "status": "run-from-apk",
+        "sha256": "d7a732b4ad72d54d2b999b23116c4997b274d24008dd9574799301e4fb3914e6"
+      },
+      {
+        "status": "run-from-apk",
+        "sha256": "d7a732b4ad72d54d2b999b23116c4997b274d24008dd9574799301e4fb3914e6"
+      },
+      {
+        "status": "success",
+        "sha256": "7fc0023a6402c7bd7abd98bb3e580968de4833eed07d88d1cc8d70819d69c7a0"
+      },
+      {
+        "status": "verify",
+        "sha256": "b297d78cbbb1001b4d8e121635b36b10f342105f942849372de970b5a5a686e7"
+      },
+      {
+        "status": "verify",
+        "sha256": "b297d78cbbb1001b4d8e121635b36b10f342105f942849372de970b5a5a686e7"
+      }
+    ],
+    "timestampClock": "guest UTC; wall times include software emulation; not real-device performance",
+    "appCommit": "9ae7678d4c2af9aa85d15ebc3876b44c97031b41",
+    "groups": "Process 1 normal run-from-apk, upgrade read only; 2/3 manually ART-verified, no diagnostic timeout."
+  },
+  "packages": {
+    "B19": {
+      "sha256": "8cfe182e0a69036af78d12f61f2ff797e77142cca0267b45fc8a9465ab112ae8",
+      "testSha256": "82ff5abd6b81e46f4195cb007ee7565b98781ba8ef185a2293d5231a0d5ac44f"
+    }
+  },
+  "priorReadback": {
+    "artifact": "b18-avd-repeat-03",
+    "logSha256": "3635db24f5197f5acb6f11ffd2ef9d517b9c0d5b9bdaaec60042f743f7acd405",
+    "positionMs": 23916,
+    "revisionMs": 1797452269380,
+    "done": false
+  },
+  "upgradeReadback": {
+    "guestProcess": 1,
+    "startUtc": "20:32:07.601",
+    "logDigest": "6d021e67ae6ed173cbdaa29284889abc468e454c48ae34c7b2f47aadf5aa18d5",
+    "status": "passed",
+    "episode1Complete": false,
+    "episode1Ms": 12250,
+    "episode1RevisionMs": 1797452377752,
+    "episode2Complete": false,
+    "episode2Ms": 23916,
+    "episode2RevisionMs": 1797452269380,
+    "firstMs": -1,
+    "laterMs": -1,
+    "mode": "home",
+    "readOnly": true,
+    "wallMs": 173,
+    "code": -1,
+    "normalRuntime": true
+  },
+  "manualReentry": {
+    "guestProcess": 2,
+    "startUtc": "20:33:27.822",
+    "testRunnerUsed": false,
+    "entry": "Native recovery menu → focused local sample 02. D-pad OK via adb only while this app is foreground. No player setters or saved-state edits.",
+    "events": [
+      [
+        "20:34:30.593",
+        "player-window-ready graceMs=18000"
+      ],
+      [
+        "20:34:33.565",
+        "prepared line=0 episode=2 setupMs=559"
+      ],
+      [
+        "20:34:49.585",
+        "video-decoder-ready line=0 elapsedMs=16071 initMs=5228"
+      ],
+      [
+        "20:34:51.822",
+        "timeout phase=start line=0 elapsedMs=18303"
+      ],
+      [
+        "20:34:51.824",
+        "fallback cause=长时间没有画面 from=0 to=1"
+      ],
+      [
+        "20:34:56.410",
+        "prepared line=1 episode=2 setupMs=1228"
+      ],
+      [
+        "20:35:14.485",
+        "timeout phase=start line=1 elapsedMs=18224"
+      ],
+      [
+        "20:35:39.275",
+        "prepared line=1 episode=2 setupMs=363"
+      ],
+      [
+        "20:35:50.178",
+        "video-decoder-ready line=1 elapsedMs=10971 initMs=2518"
+      ],
+      [
+        "20:35:57.388",
+        "timeout phase=start line=1 elapsedMs=18188"
+      ],
+      [
+        "20:35:57.388",
+        "fallback cause=长时间没有画面 from=1 to=0"
+      ],
+      [
+        "20:35:59.754",
+        "prepared line=0 episode=2 setupMs=497"
+      ],
+      [
+        "20:36:03.206",
+        "video-decoder-ready line=0 elapsedMs=3576 initMs=968"
+      ],
+      [
+        "20:36:16.933",
+        "first-frame line=0 episode=2 start=23916 elapsedMs=17315"
+      ],
+      [
+        "20:36:17.113",
+        "ended confirmed=false last=-1"
+      ],
+      [
+        "20:36:43.989",
+        "tail-retry saved=23916 start=18000 line=0"
+      ],
+      [
+        "20:36:44.253",
+        "prepared line=0 episode=2 setupMs=206"
+      ],
+      [
+        "20:36:47.618",
+        "video-decoder-ready line=0 elapsedMs=3423 initMs=1204"
+      ],
+      [
+        "20:36:51.448",
+        "first-frame line=0 episode=2 start=18000 elapsedMs=7252"
+      ],
+      [
+        "20:37:03.904",
+        "timeout phase=start line=0 elapsedMs=19703"
+      ],
+      [
+        "20:37:03.905",
+        "fallback cause=长时间没有画面 from=0 to=1"
+      ],
+      [
+        "20:37:07.568",
+        "prepared line=1 episode=2 setupMs=802"
+      ],
+      [
+        "20:37:14.238",
+        "video-decoder-ready line=1 elapsedMs=6951 initMs=1407"
+      ],
+      [
+        "20:37:24.924",
+        "first-frame line=1 episode=2 start=23916 elapsedMs=17637"
+      ],
+      [
+        "20:37:24.977",
+        "ended confirmed=false last=-1"
+      ],
+      [
+        "20:37:51.202",
+        "tail-retry saved=23916 start=18000 line=1"
+      ],
+      [
+        "20:37:51.472",
+        "prepared line=1 episode=2 setupMs=227"
+      ],
+      [
+        "20:37:58.309",
+        "video-decoder-ready line=1 elapsedMs=6869 initMs=1613"
+      ],
+      [
+        "20:38:00.382",
+        "first-frame line=1 episode=2 start=18000 elapsedMs=8953"
+      ],
+      [
+        "20:38:10.544",
+        "timeout phase=start line=1 elapsedMs=19115"
+      ],
+      [
+        "20:38:10.545",
+        "fallback cause=长时间没有画面 from=1 to=0"
+      ],
+      [
+        "20:38:17.317",
+        "prepared line=0 episode=2 setupMs=3658"
+      ],
+      [
+        "20:38:22.546",
+        "video-decoder-ready line=0 elapsedMs=5247 initMs=2183"
+      ],
+      [
+        "20:38:35.649",
+        "timeout phase=start line=0 elapsedMs=18352"
+      ],
+      [
+        "20:39:57.222",
+        "prepared line=0 episode=2 setupMs=263"
+      ],
+      [
+        "20:40:00.445",
+        "video-decoder-ready line=0 elapsedMs=3254 initMs=1527"
+      ],
+      [
+        "20:40:10.717",
+        "first-frame line=0 episode=2 start=23916 elapsedMs=13527"
+      ],
+      [
+        "20:40:10.905",
+        "ended confirmed=false last=-1"
+      ],
+      [
+        "20:40:33.710",
+        "tail-retry saved=23916 start=18000 line=0"
+      ],
+      [
+        "20:40:33.834",
+        "prepared line=0 episode=2 setupMs=117"
+      ],
+      [
+        "20:40:36.501",
+        "video-decoder-ready line=0 elapsedMs=2674 initMs=880"
+      ],
+      [
+        "20:40:39.169",
+        "first-frame line=0 episode=2 start=18000 elapsedMs=5341"
+      ],
+      [
+        "20:40:41.016",
+        "motion-confirmed ms=18333 1280x720 elapsedMs=7142"
+      ],
+      [
+        "20:41:09.837",
+        "ended confirmed=false last=22958"
+      ],
+      [
+        "20:41:34.046",
+        "tail-retry saved=23916 start=18000 line=0"
+      ],
+      [
+        "20:41:34.270",
+        "prepared line=0 episode=2 setupMs=200"
+      ],
+      [
+        "20:41:38.109",
+        "video-decoder-ready line=0 elapsedMs=3860 initMs=1486"
+      ],
+      [
+        "20:41:42.332",
+        "first-frame line=0 episode=2 start=18000 elapsedMs=8084"
+      ],
+      [
+        "20:41:44.493",
+        "motion-confirmed ms=18208 1280x720 elapsedMs=10244"
+      ],
+      [
+        "20:42:02.269",
+        "ended confirmed=false last=20708"
+      ]
+    ],
+    "readback": {
+      "guestProcess": 3,
+      "startUtc": "20:42:46.450",
+      "logDigest": "37a36abfe68dda4370c552fe9dd3c992ef65be5f0828c372d585c7859b24b626",
+      "status": "passed",
+      "episode1Complete": false,
+      "episode1Ms": 12250,
+      "episode1RevisionMs": 1797452377752,
+      "episode2Complete": false,
+      "episode2Ms": 23916,
+      "episode2RevisionMs": 1797452269380,
+      "firstMs": -1,
+      "laterMs": -1,
+      "mode": "home",
+      "readOnly": true,
+      "wallMs": 105,
+      "code": -1
+    },
+    "runtimeStatus": "verify",
+    "runtimeDigest": "b297d78cbbb1001b4d8e121635b36b10f342105f942849372de970b5a5a686e7",
+    "inProcessExitCheckpoint": false,
+    "conclusion": "Same line 0 / episode 2 / same player: after 23,916 ms resume ended unconfirmed, D-pad center replayed from 18,000 ms. Earned end 22,958 ms remained short of the saved floor. D-pad center replayed from 18,000 ms again, with a second confirmed moving sample and an incomplete 20,708 ms end. Separate read preserved both episodes and revisions. Earlier start-timeout attempts are retained, not counted as paired retries. No claim about a third click.",
+    "rendererFallback": "WebView renderer exited, focus local sample 02; not a successful WebView startup.",
+    "focusedShots": [
+      {
+        "name": "b19-avd-tail-01-a.png",
+        "stage": "After end 22958, before second OK",
+        "sha256": "8de84e38bd1fca660f33a621e2dda53d4ec0fc4b7cb796584c581f22f2885a39"
+      },
+      {
+        "name": "b19-avd-tail-01-b.png",
+        "stage": "After end 20708, before Back",
+        "sha256": "52decd363eb904c36b35b8f83a1c97bb7573927800e4b285a21d96a19b23cc04"
+      }
+    ]
+  }
+}
