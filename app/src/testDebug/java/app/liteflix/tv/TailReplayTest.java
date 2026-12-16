@@ -154,4 +154,69 @@ public final class TailReplayTest {
         second.rendered();second.endNormally();
         assertEquals(SAVED,PlaybackEvidence.manualRetry(clip,SAVED,second).startMs());
     }
+
+    // Two actual B18 stops: saved 23,916 ms, then earned 23,898 or 23,913.
+    // A second explicit OK must repeat the same bounded tail, never auto-play
+    // or publish less than the start that was originally earned.
+    private PlaybackEvidence replayWithProof(long saved,long finalMs) {
+        PlaybackEvidence v=PlaybackEvidence.manualRetry(clip,saved,unconfirmed(clip,saved));
+        advance(v,18_040,18_120);
+        advance(v,finalMs-97,finalMs);
+        return v;
+    }
+    @Test public void secondManualRetryUsesSameWindowAfterBothObservedShortfalls() {
+        long stored=23_916;
+        for(long actual:new long[]{23_898,23_913}) {
+            PlaybackEvidence prior=replayWithProof(stored,actual);
+            prior.endNormally();
+            assertEquals(actual,prior.earned());
+            assertFalse(prior.complete());assertEquals(-1,prior.checkpoint());
+            PlaybackEvidence next=PlaybackEvidence.manualRetry(clip,stored,prior);
+            assertEquals(18_000,next.startMs());assertEquals(stored,next.transferMs());
+            assertFalse(next.complete());assertEquals(-1,next.checkpoint());
+            assertFalse(new HistoryWritePolicy().due(prior.checkpoint(),prior.complete(),true));
+        }
+    }
+    @Test public void protectedRetryCannotMoveEarlierOrMistakeAStalePositionForCompletion() {
+        long stored=23_916;
+        PlaybackEvidence current=PlaybackEvidence.manualRetry(clip,stored,unconfirmed(clip,stored));
+        for(int n=0;n<16;n++) {
+            assertEquals(18_000,current.startMs());
+            assertEquals(-1,current.checkpoint());assertEquals(-1,current.earned());
+            advance(current,18_030,18_120);advance(current,23_770,23_915);
+            long previousSerial=current.stamp();current.endNormally();
+            current.posted(previousSerial,23_949_000,23_949,clip.durationMs);
+            assertEquals(23_915,current.earned());assertFalse(current.complete());
+            assertEquals(-1,current.checkpoint());assertEquals(stored,current.transferMs());
+            current=PlaybackEvidence.manualRetry(clip,stored,current);
+        }
+        advance(current,18_030,18_120);advance(current,23_870,23_925);
+        current.endNormally();
+        assertTrue(current.complete());assertEquals(23_925,current.checkpoint());
+        assertEquals(0,PlaybackEvidence.manualRetry(clip,0,current).startMs());
+    }
+    @Test public void anotherRetryRequiresSameGuardRouteAndSavedPosition() {
+        long stored=23_916;
+        PlaybackEvidence v=replayWithProof(stored,23_913);v.endNormally();
+        for(LocalRoute other:new LocalRoute[]{route("s1:e2",clip.path,24_000),
+                route("s1:e1",clip.path,24_000),route("s1:e2","other.mp4",24_000)}) {
+            assertEquals(stored,PlaybackEvidence.manualRetry(other,stored,v).startMs());
+        }
+        for(long other:new long[]{0,22_999,23_915,23_917})
+            assertEquals(other,PlaybackEvidence.manualRetry(clip,other,v).startMs());
+        PlaybackEvidence ordinary=firstFrame(clip,18_000);
+        advance(ordinary,18_125,18_225);advance(ordinary,23_770,23_913);ordinary.endNormally();
+        assertEquals(stored,PlaybackEvidence.manualRetry(clip,stored,ordinary).startMs());
+    }
+    @Test public void retryForbidsInterruptedEarlyStaleOrManuallySoughtReplays() {
+        long stored=23_916;
+        PlaybackEvidence early=replayWithProof(stored,22_799);early.endNormally();
+        PlaybackEvidence stopped=replayWithProof(stored,23_913);stopped.release();stopped.endNormally();
+        PlaybackEvidence manual=replayWithProof(stored,23_913);manual.userSeek(18_000);manual.endNormally();
+        PlaybackEvidence stale=replayWithProof(stored,23_913);stale.seek(23_500);stale.endNormally();
+        for(PlaybackEvidence prior:new PlaybackEvidence[]{early,stopped,manual,stale}) {
+            assertFalse(prior.complete());assertEquals(-1,prior.checkpoint());
+            assertEquals(stored,PlaybackEvidence.manualRetry(clip,stored,prior).startMs());
+        }
+    }
 }

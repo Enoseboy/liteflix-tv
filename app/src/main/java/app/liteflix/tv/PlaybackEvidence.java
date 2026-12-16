@@ -26,10 +26,18 @@ final class PlaybackEvidence {
      */
     static PlaybackEvidence manualRetry(LocalRoute route,long saved,PlaybackEvidence previous) {
         if(previous==null || previous.route!=route || !previous.naturalEnd || !previous.rendered
-                || previous.viewerSeek || previous.ended || previous.earnedMs>=0
-                || saved!=previous.startMs || saved<=0 || saved>=route.durationMs
+                || previous.viewerSeek || previous.ended || saved<=0 || saved>=route.durationMs
                 || route.durationMs-saved>TAIL_MS) return new PlaybackEvidence(route,saved);
-        PlaybackEvidence retry=new PlaybackEvidence(route,Math.max(0,route.durationMs-REPLAY_MS));
+        final long start=Math.max(0,route.durationMs-REPLAY_MS);
+        boolean shortTail=previous.startMs==saved && previous.earnedMs<0;
+        // A proven tail can still end a few frames short of the protected row.
+        // Another explicit OK may repeat the same window, never shift it back,
+        // publish an earlier position or round this shortfall to completion.
+        boolean protectedTail=previous.replayFloor==saved && previous.startMs==start
+                && previous.segmentEarned && previous.earnedMs>=route.durationMs-TAIL_MS
+                && previous.earnedMs<saved;
+        if(!shortTail && !protectedTail) return new PlaybackEvidence(route,saved);
+        PlaybackEvidence retry=new PlaybackEvidence(route,start);
         retry.replayFloor=saved;
         return retry;
     }
