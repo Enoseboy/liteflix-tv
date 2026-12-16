@@ -64,6 +64,8 @@ public final class PlayerActivity extends Activity {
     private PlaybackWatch clockWatch;
     private final ResumeGate gate=new ResumeGate();
     private long lastObserved,playOrigin;
+    private int debugSamples,debugSkipped,debugSkew;
+    private long debugLastPts;
     private boolean stopped,started,paused,failed,completed,incompleteEnd,subtitles=true;
     private LocalRoute[] routes;
     private LocalRoute route;
@@ -236,7 +238,7 @@ public final class PlayerActivity extends Activity {
     private void save() { save(true); }
     private void save(boolean boundary) {
         if(proof==null)return;
-        long ms=proof.earned();
+        long ms=proof.checkpoint();
         boolean done=proof.complete();
         if(!historyWrites.due(ms,done,boundary))return;
         if(library.confirm(route,proof))historyWrites.staged(ms,done);
@@ -257,16 +259,25 @@ public final class PlayerActivity extends Activity {
             player=null;
         }
     }
-    private void load(int line,long offset) {
+    private void load(int line,long offset) { load(line,offset,false); }
+    private void load(int line,long offset,boolean manualEndRetry) {
         if(stopped || line<0 || line>=routes.length) return;
+        LocalRoute next=routes[line];
+        long saved=offset>=0 && offset<next.durationMs ? offset:0;
+        final PlaybackEvidence segment=manualEndRetry && incompleteEnd
+                ? PlaybackEvidence.manualRetry(next,saved,proof) : new PlaybackEvidence(next,saved);
         dispose();
         final long token=generation;
         route=routes[line];
         routeIndex=line;
         attempts++;
-        long resume=offset>=0 && offset<route.durationMs ? offset:0;
+        long resume=segment.startMs();
+        if(BuildConfig.DEBUG) {
+            debugSamples=debugSkipped=debugSkew=0;
+            debugLastPts=-1;
+            if(manualEndRetry)debug("tail-retry saved="+saved+" start="+resume+" line="+line);
+        }
         historyWrites=new HistoryWritePolicy(); lastObserved=-1; playOrigin=resume; completed=false; failed=false; incompleteEnd=false;
-        final PlaybackEvidence segment=new PlaybackEvidence(route,resume);
         proof=segment;
         final PlaybackWatch attempt=new PlaybackWatch(timeoutMs);
         clockWatch=attempt;
@@ -365,11 +376,20 @@ public final class PlayerActivity extends Activity {
             active.setVideoFrameMetadataListener((ptsUs,releaseNs,format,mediaFormat) -> {
                 final long serial=segment.stamp();
                 ui.post(() -> {
-                    if(stopped || generation!=token || player!=active || serial!=segment.stamp()) return;
-                    if(!active.isPlaying() || paused) return;
+                    if(stopped || generation!=token || player!=active)return;
+                    if(serial!=segment.stamp() || !active.isPlaying() || paused) {
+                        if(BuildConfig.DEBUG)debugSkipped++;
+                        return;
+                    }
                     long now=SystemClock.elapsedRealtime();
                     if(attempt.due(now))return;
-                    segment.posted(serial,ptsUs,active.getCurrentPosition(),active.getDuration());
+                    long clock=active.getCurrentPosition();
+                    if(BuildConfig.DEBUG) {
+                        debugSamples++;
+                        debugLastPts=ptsUs/1000L;
+                        if(Math.abs(debugLastPts-clock)>950L)debugSkew++;
+                    }
+                    segment.posted(serial,ptsUs,clock,active.getDuration());
                     long earned=proof.earned();
                     if(earned>=0 && earned!=lastObserved && attempt.accept(now)) {
                         gate.proved();
@@ -412,7 +432,7 @@ public final class PlayerActivity extends Activity {
     }
     private void holdForSignal(DeliveryLoss loss,long token) {
         if(stopped || token!=generation || failed || gate.pending())return;
-        long earned=proof==null?-1:proof.earned();
+        long earned=proof==null?-1:proof.transferMs();
         dispose();
         if(!gate.hold(generation,route,loss,earned,playOrigin)) {
             // Repeated interruption before confirmed progress: prompt for an
@@ -441,7 +461,7 @@ public final class PlayerActivity extends Activity {
     private void switchLine(int target) {
         if(target<0 || target>=routes.length || route==null) return;
         long resume=gate.pending()?gate.offset(route):failed?library.resume(route):
-                proof!=null && proof.earned()>=0 ? proof.earned() : playOrigin;
+                proof!=null ? proof.transferMs() : playOrigin;
         load(target,route.compatible(routes[target])?resume:0);
     }
     private void episode(int target) {
@@ -460,18 +480,18 @@ public final class PlayerActivity extends Activity {
     private void seek(long delta) {
         if(player==null || failed || completed) return;
         long p=Math.max(0,Math.min(route.durationMs-900,player.getCurrentPosition()+delta));
-        proof.seek(p);
+        proof.userSeek(p);
         player.seekTo(p);
         clockWatch.seek(SystemClock.elapsedRealtime());
         hint((delta>0?"快进":"快退")+" 10 秒   "+time(p),1000);
-        debug("seek target="+p+" committed="+proof.earned());
+        if(BuildConfig.DEBUG)debug("seek target="+p+" earned="+proof.earned()+" staged="+historyWrites.stagedMs());
     }
     private void toggle(boolean play) {
         if(gate.pending()) {paused=!play;return;}
         if(failed||completed) {
             if(!play) return;
             gate.fresh();attempts=0;paused=false;
-            load(routeIndex,completed?0:library.resume(route));
+            load(routeIndex,completed?0:library.resume(route),incompleteEnd);
             return;
         }
         if(player==null)return;
@@ -481,6 +501,11 @@ public final class PlayerActivity extends Activity {
         trackPause(player,clockWatch);
         hint(play?"继续播放":"已暂停",1000);
         debug(play?"play":"pause");
+        if(BuildConfig.DEBUG && !play && proof!=null) {
+            debug("pause-sample clock="+player.getCurrentPosition()+" earned="+proof.earned()
+                    +" staged="+historyWrites.stagedMs()+" pts="+debugLastPts
+                    +" samples="+debugSamples+" skipped="+debugSkipped+" skew="+debugSkew);
+        }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if(local!=null && !stopped)return local.key(event)||super.dispatchKeyEvent(event);

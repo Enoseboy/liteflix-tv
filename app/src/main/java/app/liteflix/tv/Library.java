@@ -75,7 +75,7 @@ final class Library {
     }
     // Accepted in process; apply() is not by itself proof of disk durability.
     boolean confirm(LocalRoute route, PlaybackEvidence proof) {
-        long ms=proof.earned();
+        long ms=proof.checkpoint();
         if (ms<=0 || ms>route.durationMs || !proof.matches(route)) return false;
         synchronized (LOCK) {
             try {

@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "target": "app.liteflix.tv.debug",
+  "targetSha256": "6021e0ff16b1fbbde3555901cbf5b2e5cdd8035df69fe70d948f7449d4d1ff1d",
+  "runner": "app.liteflix.tv.SmokeRunner",
+  "runnerSha256": "82ff5abd6b81e46f4195cb007ee7565b98781ba8ef185a2293d5231a0d5ac44f",
+  "companionPermissions": [],
+  "holdMarkerTestOnly": true,
+  "presentationTestOnly": true,
+  "embeddedInTarget": false,
+  "runtimeVerified": false
+}

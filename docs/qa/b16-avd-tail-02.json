@@ -1,0 +1,478 @@
+{
+  "schema": 1,
+  "scope": {
+    "device": "AOSP TV on x86 / API 30 / 1920x1080",
+    "cpu": "TCG software emulation (no KVM)",
+    "dayUtc": "2026-12-16",
+    "source": "debug packaged synthetic media only",
+    "externalPageLoaded": false,
+    "realChannelTested": false,
+    "hardwareTvTested": false,
+    "diagnosticTimeout": false,
+    "physicalRemoteTested": false,
+    "appPackage": "app.liteflix.tv.debug",
+    "startupLineBudgetMs": 18000,
+    "productionPackage": false,
+    "updatedDeviceSettings": false,
+    "manualSigkillTested": false,
+    "networkFaultTested": false,
+    "homeProbe": "Separate app process per read, no playback. Revisions in Unix milliseconds. Event markers filtered to this application. Process labels are ordinal not PIDs.",
+    "appCommit": "6e5aafb362a6eb00dc830d99d92653e0770cf9a4",
+    "runtimeEvidence": [
+      {
+        "status": "success",
+        "sha256": "7fc0023a6402c7bd7abd98bb3e580968de4833eed07d88d1cc8d70819d69c7a0"
+      },
+      {
+        "status": "verify",
+        "sha256": "b297d78cbbb1001b4d8e121635b36b10f342105f942849372de970b5a5a686e7"
+      },
+      {
+        "status": "verify",
+        "sha256": "b297d78cbbb1001b4d8e121635b36b10f342105f942849372de970b5a5a686e7"
+      },
+      {
+        "status": "verify",
+        "sha256": "b297d78cbbb1001b4d8e121635b36b10f342105f942849372de970b5a5a686e7"
+      }
+    ]
+  },
+  "packages": {
+    "B16": {
+      "sha256": "c3bca6a98b03e712bd2942ad502553e3b3bb6231ff822c55f0df51fb0d336b8a",
+      "testSha256": "82ff5abd6b81e46f4195cb007ee7565b98781ba8ef185a2293d5231a0d5ac44f"
+    }
+  },
+  "runs": [
+    {
+      "build": "B16",
+      "sequence": 1,
+      "guestProcess": 1,
+      "startUtc": "19:47:09.990",
+      "runtime": "x86 verify (manual ART pre-verification)",
+      "outcome": "not-proved",
+      "logSha256": "1a3c9a8641d85ad8d28a94336136cf35e5d2a5fe89b65c84e8982287ec3eeabc",
+      "result": {
+        "failure": "no-earned-motion",
+        "firstMs": -1,
+        "laterMs": -1,
+        "mode": "player2",
+        "previousMs": 23208,
+        "wallMs": 207750,
+        "code": 0
+      },
+      "events": [
+        [
+          "19:47:13.088",
+          "player2 +41ms starting prior=23208"
+        ],
+        [
+          "19:47:19.954",
+          "player2 +6907ms entered-player"
+        ],
+        [
+          "19:47:20.257",
+          "player-window-ready graceMs=18000"
+        ],
+        [
+          "19:47:23.420",
+          "prepared line=0 episode=2 setupMs=571"
+        ],
+        [
+          "19:47:33.528",
+          "video-decoder-ready line=0 elapsedMs=10196 initMs=1602"
+        ],
+        [
+          "19:47:41.436",
+          "timeout phase=start line=0 elapsedMs=18103"
+        ],
+        [
+          "19:47:41.438",
+          "fallback cause=长时间没有画面 from=0 to=1"
+        ],
+        [
+          "19:47:46.621",
+          "prepared line=1 episode=2 setupMs=1612"
+        ],
+        [
+          "19:47:56.042",
+          "video-decoder-ready line=1 elapsedMs=9699 initMs=1157"
+        ],
+        [
+          "19:48:01.577",
+          "first-frame line=1 episode=2 start=23208 elapsedMs=15257"
+        ],
+        [
+          "19:48:03.969",
+          "ended confirmed=false last=-1"
+        ],
+        [
+          "19:50:40.796",
+          "player2 +207749ms failed IllegalStateException"
+        ]
+      ]
+    },
+    {
+      "build": "B16",
+      "sequence": 2,
+      "guestProcess": 2,
+      "startUtc": "19:50:54.442",
+      "runtime": "x86 verify (manual ART pre-verification)",
+      "outcome": "passed",
+      "logSha256": "9c4eca7848bd6640ba7bf69a9f1c947a0fc1b199b9973f94197ad47cffa67aee",
+      "result": {
+        "episode1Complete": false,
+        "episode1Ms": 1916,
+        "episode1RevisionMs": 1797450316266,
+        "episode2Complete": false,
+        "episode2Ms": 23208,
+        "episode2RevisionMs": 1797450098821,
+        "firstMs": -1,
+        "laterMs": -1,
+        "mode": "home",
+        "readOnly": true,
+        "wallMs": 49,
+        "code": -1
+      },
+      "events": []
+    },
+    {
+      "build": "B16",
+      "sequence": 3,
+      "guestProcess": 3,
+      "startUtc": "19:51:06.421",
+      "runtime": "x86 verify (manual ART pre-verification)",
+      "outcome": "not-proved",
+      "logSha256": "80ad9e9ecb0f2a17c9491e2fbb0a3ef57ac11cea93d4532e8b84a8742a13227f",
+      "result": {
+        "cueAfter": 2,
+        "cueAfterMs": 5810,
+        "cueBefore": 2,
+        "cueBeforeMs": 4790,
+        "cuesCleared": true,
+        "diskReadBack": false,
+        "exitComplete": false,
+        "exitPolicy": "remote-pause-then-instrumentation-finish",
+        "failure": "initial-playback-failed",
+        "finalPositionMs": 4608,
+        "finalRevisionMs": 1797450811230,
+        "firstMs": 2666,
+        "laterMs": 4608,
+        "manualRetries": 2,
+        "mode": "presentation",
+        "motionAfterRetry": true,
+        "pausedAtExit": true,
+        "pixelsCompared": false,
+        "playingRatePercent": 125,
+        "presentationObserved": true,
+        "presentationPauseMs": 4790,
+        "previousMs": 1916,
+        "rateTrace": "100-125-150-200-75-100",
+        "reselectedZh": true,
+        "resizeTrace": "fit-zoom-fill-fit",
+        "rowObservedAfterRetry": true,
+        "samePresentationPlayer": true,
+        "selectedZh": true,
+        "speedRatioTimed": false,
+        "subtitleViewLaidOut": true,
+        "trackUnselected": true,
+        "wallMs": 152396,
+        "code": 0
+      },
+      "events": [
+        [
+          "19:51:08.935",
+          "presentation +42ms starting prior=1916"
+        ],
+        [
+          "19:51:13.622",
+          "presentation +4729ms entered-player"
+        ],
+        [
+          "19:51:13.831",
+          "player-window-ready graceMs=18000"
+        ],
+        [
+          "19:51:18.874",
+          "prepared line=0 episode=1 setupMs=1823"
+        ],
+        [
+          "19:51:36.729",
+          "timeout phase=start line=0 elapsedMs=18305"
+        ],
+        [
+          "19:51:36.730",
+          "fallback cause=长时间没有画面 from=0 to=1"
+        ],
+        [
+          "19:51:40.788",
+          "prepared line=1 episode=1 setupMs=920"
+        ],
+        [
+          "19:51:51.426",
+          "video-decoder-ready line=1 elapsedMs=10808 initMs=1088"
+        ],
+        [
+          "19:51:58.220",
+          "first-frame line=1 episode=1 start=1916 elapsedMs=17602"
+        ],
+        [
+          "19:51:59.048",
+          "timeout phase=start line=1 elapsedMs=18424"
+        ],
+        [
+          "19:52:02.615",
+          "prepared line=1 episode=1 setupMs=422"
+        ],
+        [
+          "19:52:02.619",
+          "presentation +53727ms dpad-retry=1"
+        ],
+        [
+          "19:52:09.406",
+          "video-decoder-ready line=1 elapsedMs=7048 initMs=1221"
+        ],
+        [
+          "19:52:16.146",
+          "first-frame line=1 episode=1 start=1916 elapsedMs=13788"
+        ],
+        [
+          "19:52:20.718",
+          "timeout phase=start line=1 elapsedMs=18359"
+        ],
+        [
+          "19:52:20.718",
+          "fallback cause=长时间没有画面 from=1 to=0"
+        ],
+        [
+          "19:52:24.434",
+          "prepared line=0 episode=1 setupMs=722"
+        ],
+        [
+          "19:52:29.749",
+          "video-decoder-ready line=0 elapsedMs=5618 initMs=1181"
+        ],
+        [
+          "19:52:42.281",
+          "timeout phase=start line=0 elapsedMs=18150"
+        ],
+        [
+          "19:52:47.360",
+          "prepared line=0 episode=1 setupMs=726"
+        ],
+        [
+          "19:52:47.362",
+          "presentation +98470ms dpad-retry=2"
+        ],
+        [
+          "19:52:53.194",
+          "video-decoder-ready line=0 elapsedMs=6006 initMs=1524"
+        ],
+        [
+          "19:53:05.348",
+          "timeout phase=start line=0 elapsedMs=18159"
+        ],
+        [
+          "19:53:05.348",
+          "fallback cause=长时间没有画面 from=0 to=1"
+        ],
+        [
+          "19:53:07.946",
+          "prepared line=1 episode=1 setupMs=908"
+        ],
+        [
+          "19:53:15.917",
+          "video-decoder-ready line=1 elapsedMs=8007 initMs=1119"
+        ],
+        [
+          "19:53:20.395",
+          "first-frame line=1 episode=1 start=1916 elapsedMs=12481"
+        ],
+        [
+          "19:53:22.553",
+          "motion-confirmed ms=2666 640x360 elapsedMs=14637"
+        ],
+        [
+          "19:53:22.825",
+          "presentation +133933ms first-earned=2666"
+        ],
+        [
+          "19:53:31.368",
+          "presentation +142476ms earned-motion=2666->4608"
+        ],
+        [
+          "19:53:33.254",
+          "pause"
+        ],
+        [
+          "19:53:36.738",
+          "play"
+        ],
+        [
+          "19:53:39.049",
+          "pause"
+        ],
+        [
+          "19:53:41.257",
+          "pause"
+        ]
+      ]
+    },
+    {
+      "build": "B16",
+      "sequence": 4,
+      "guestProcess": 4,
+      "startUtc": "19:53:57.774",
+      "runtime": "x86 verify (manual ART pre-verification)",
+      "outcome": "passed",
+      "logSha256": "389428599f859a4503ecd3a2968a075fd4219ae5f4ec3da203c5bb607048747d",
+      "result": {
+        "episode1Complete": false,
+        "episode1Ms": 4608,
+        "episode1RevisionMs": 1797450811230,
+        "episode2Complete": false,
+        "episode2Ms": 23208,
+        "episode2RevisionMs": 1797450098821,
+        "firstMs": -1,
+        "laterMs": -1,
+        "mode": "home",
+        "readOnly": true,
+        "wallMs": 85,
+        "code": -1
+      },
+      "events": []
+    }
+  ],
+  "pairs": [
+    {
+      "probe": "player2",
+      "probeSequence": 1,
+      "readbackSequence": 2,
+      "enteredNewProcess": true,
+      "episode": "episode2",
+      "probeCode": 0,
+      "readOnlyHome": true,
+      "storedPositionMs": 23208,
+      "storedRevisionMs": 1797450098821,
+      "storedCompleted": false,
+      "reason": "No fresh in-process exit checkpoint or independent readback; no persistence pass.",
+      "checker": {
+        "probeSequence": 1,
+        "code": 2,
+        "unverified": "missing or unexpected result code"
+      }
+    },
+    {
+      "probe": "presentation",
+      "probeSequence": 3,
+      "readbackSequence": 4,
+      "enteredNewProcess": true,
+      "episode": "episode1",
+      "probeCode": 0,
+      "readOnlyHome": true,
+      "storedPositionMs": 4608,
+      "storedRevisionMs": 1797450811230,
+      "storedCompleted": false,
+      "exit": "remote-pause-then-instrumentation-finish",
+      "inProcessPositionMs": 4608,
+      "inProcessRevisionMs": 1797450811230,
+      "positionDeltaMs": 0,
+      "samePosition": true,
+      "sameRevision": true,
+      "sameCompletion": true,
+      "exactMatch": true,
+      "lastSeenProgressMs": 4608,
+      "observedDeltaMs": 1942,
+      "coldReadMinusObservationMs": 0,
+      "checker": {
+        "probeSequence": 3,
+        "code": 3,
+        "afterRetry": true,
+        "checkpointMs": 4608,
+        "deltaMs": 0,
+        "episode": "episode1",
+        "exactRowMatch": true,
+        "externalStopMustBeVerified": false,
+        "mode": "presentation",
+        "probeSha256": "80ad9e9ecb0f2a17c9491e2fbb0a3ef57ac11cea93d4532e8b84a8742a13227f",
+        "provesFirstPlayback": false,
+        "readbackSha256": "389428599f859a4503ecd3a2968a075fd4219ae5f4ec3da203c5bb607048747d",
+        "requiresExternalProcessEvidence": true,
+        "sameCompletion": true,
+        "samePosition": true,
+        "sameRevision": true,
+        "storedMs": 4608
+      }
+    }
+  ],
+  "manualReentry": {
+    "guestProcess": 5,
+    "startUtc": "19:54:07.886",
+    "testRunnerUsed": false,
+    "entry": "Native recovery menu → confirmed focused local sample 02 with D-pad; not the same as retry in the previous Activity.",
+    "events": [
+      [
+        "19:55:40.590",
+        "player-window-ready graceMs=18000"
+      ],
+      [
+        "19:55:44.426",
+        "prepared line=0 episode=2 setupMs=687"
+      ],
+      [
+        "19:55:58.156",
+        "video-decoder-ready line=0 elapsedMs=13791 initMs=2247"
+      ],
+      [
+        "19:56:02.421",
+        "timeout phase=start line=0 elapsedMs=18045"
+      ],
+      [
+        "19:56:02.432",
+        "fallback cause=长时间没有画面 from=0 to=1"
+      ],
+      [
+        "19:56:05.732",
+        "prepared line=1 episode=2 setupMs=410"
+      ],
+      [
+        "19:56:11.706",
+        "video-decoder-ready line=1 elapsedMs=6007 initMs=1013"
+      ],
+      [
+        "19:56:17.765",
+        "first-frame line=1 episode=2 start=23208 elapsedMs=12031"
+      ],
+      [
+        "19:56:19.653",
+        "motion-confirmed ms=23541 640x360 elapsedMs=13951"
+      ],
+      [
+        "19:56:20.520",
+        "ended confirmed=true last=23541"
+      ]
+    ],
+    "readback": {
+      "guestProcess": 6,
+      "startUtc": "19:57:32.903",
+      "logDigest": "29b5623a065f13d4d658aad0e608fa84180210e30792b35be289242a53ecac90",
+      "status": "passed",
+      "episode1Complete": false,
+      "episode1Ms": 4608,
+      "episode1RevisionMs": 1797450811230,
+      "episode2Complete": true,
+      "episode2Ms": 23541,
+      "episode2RevisionMs": 1797450980503,
+      "firstMs": -1,
+      "laterMs": -1,
+      "mode": "home",
+      "readOnly": true,
+      "wallMs": 53,
+      "code": -1
+    },
+    "runtimeStatus": "verify",
+    "runtimeDigest": "b297d78cbbb1001b4d8e121635b36b10f342105f942849372de970b5a5a686e7",
+    "inProcessExitCheckpoint": false,
+    "conclusion": "A fresh run from the same saved row can finish; no prior-session retry or universal guarantee."
+  }
+}

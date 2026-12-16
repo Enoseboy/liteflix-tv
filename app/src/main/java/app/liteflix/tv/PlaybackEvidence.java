@@ -2,7 +2,12 @@ package app.liteflix.tv;
 
 /** Only a rendered first frame and successive advancing video timestamps can earn position. */
 final class PlaybackEvidence {
+    static final long TAIL_MS=1_200L;
+    private static final long REPLAY_MS=6_000L;
     private final LocalRoute route;
+    private final long startMs;
+    private long replayFloor=-1;
+    private boolean naturalEnd,viewerSeek;
     private boolean rendered, running, ended, terminal;
     private long previousUs = -1, previousClock = -1, earnedMs = -1, targetMs;
     // Only the UI thread changes a segment. The playback callback captures the stamp
@@ -12,8 +17,28 @@ final class PlaybackEvidence {
 
     PlaybackEvidence(LocalRoute route, long resumeMs) {
         this.route = route;
-        targetMs = clamp(resumeMs);
+        startMs = targetMs = clamp(resumeMs);
     }
+    /**
+     * Only for an explicit retry after STATE_ENDED. An isolated last frame
+     * cannot prove completion, and resuming the identical tiny tail can loop.
+     * Never rebase a seek, a different route, or a changed saved checkpoint.
+     */
+    static PlaybackEvidence manualRetry(LocalRoute route,long saved,PlaybackEvidence previous) {
+        if(previous==null || previous.route!=route || !previous.naturalEnd || !previous.rendered
+                || previous.viewerSeek || previous.ended || previous.earnedMs>=0
+                || saved!=previous.startMs || saved<=0 || saved>=route.durationMs
+                || route.durationMs-saved>TAIL_MS) return new PlaybackEvidence(route,saved);
+        PlaybackEvidence retry=new PlaybackEvidence(route,Math.max(0,route.durationMs-REPLAY_MS));
+        retry.replayFloor=saved;
+        return retry;
+    }
+    long startMs() { return startMs; }
+    // Replayed frames can prove motion for the watchdog, not erase a later
+    // saved row. A deliberate seek wins only after a new verified frame pair.
+    long checkpoint() { return replayFloor>=0 ? -1 : earnedMs; }
+    long transferMs() { return replayFloor>=0 ? replayFloor : earnedMs>=0 ? earnedMs : startMs; }
+    void userSeek(long at) { if(!terminal){viewerSeek=true;seek(at);} }
     private long clamp(long ms) { return Math.max(0, Math.min(ms,route.durationMs - 1)); }
     long stamp() { return serial; }
     private void resetPair() { previousUs = -1; previousClock = -1; }
@@ -55,13 +80,17 @@ final class PlaybackEvidence {
                 && clockMs>previousClock && clockMs-previousClock<=1500L
                 && position>Math.min(previousUs/1000L,previousClock)) {
             earnedMs = position;
+            if(viewerSeek || earnedMs>=replayFloor)replayFloor=-1;
             segmentEarned = true;
         }
         previousUs = ptsUs;
         previousClock = clockMs;
     }
     void endNormally() {
-        if (!terminal && segmentEarned && earnedMs > 0 && earnedMs >= route.durationMs - 1200L) ended = true;
+        if (!terminal) {
+            naturalEnd=true;
+            if (segmentEarned && checkpoint()>0 && earnedMs>=route.durationMs-TAIL_MS) ended=true;
+        }
         release();
     }
     void release() { ++serial; terminal = true; running=false; resetPair(); }

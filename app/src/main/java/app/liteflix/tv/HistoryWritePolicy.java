@@ -12,6 +12,8 @@ final class HistoryWritePolicy {
     private long positionMs=-1;
     private boolean completed;
 
+    long stagedMs() { return positionMs; }
+
     boolean due(long earnedMs, boolean complete, boolean boundary) {
         if(earnedMs<=0)return false;
         if(positionMs<0 || complete!=completed)return true;
