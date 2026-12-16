@@ -1,0 +1,26 @@
+{
+  "debug": {
+    "package": "app.liteflix.tv.debug",
+    "sha256": "ee37c7082f5164666e45fae85e4a5442e273e5acca579b26a20909bad0ede004",
+    "bundledMedia": 29,
+    "airSegments": 12,
+    "markers": 8,
+    "labBytes": 537680
+  },
+  "releaseSources": "isolated",
+  "releaseApk": null,
+  "assetHashes": {
+    "assets/airlab/a00.ts": "10530391d7e4c696edc911bed3a7057e444d5029d396bdc35920595c72f0fb73",
+    "assets/airlab/a01.ts": "3fbb4bd2cc1edf1a8a9abf887862645f0aea889ceafaa7009e4137f69d880504",
+    "assets/airlab/a02.ts": "a40f37ed85c73243688122a75df6be7820d1b769cb9bb13f9eafcd4f5077901d",
+    "assets/airlab/a03.ts": "ad1e1757ea571dd35fbbfa8a7e2f156e6dc5ea0f9fec424972251100db18742c",
+    "assets/airlab/a04.ts": "c94baab4916e24370c5b9fb79c1daa8990d19ed150adde25ec2bb44bed24cbeb",
+    "assets/airlab/a05.ts": "bd06e3962c0ad9274ae14079e4e328d8eee20953e4dcc39254393b36212eea8a",
+    "assets/airlab/b00.ts": "b9064fdf7fbe8972513fa975754a4d7eb76d4026f4f4cb5fe595e61607c6658c",
+    "assets/airlab/b01.ts": "a4c58adf6f6b2667b38b20331e897adaf56f16fa83a251519edd7bc8f9c0599a",
+    "assets/airlab/b02.ts": "516775e7a4cc339d97abf8d377478fe7e06e61673060f377f8824138b21d5d69",
+    "assets/airlab/b03.ts": "1f85bbe02b797d0dee436e89b91fe60983c23d30ea304cf941eca8c3bfe5b821",
+    "assets/airlab/b04.ts": "72ac7f0a2758040266747aac640023e0f4e250903480bbdc593161605dc7a827",
+    "assets/airlab/b05.ts": "aec893d81b542e0242fbf5770dc4d516326b990e52bfeb5a6381b176ea49252e"
+  }
+}

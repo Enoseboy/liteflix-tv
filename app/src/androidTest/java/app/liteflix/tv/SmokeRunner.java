@@ -43,7 +43,7 @@ public final class SmokeRunner extends Instrumentation {
         mode=arguments==null ? "" : arguments.getString("mode","");
         start();
     }
-    private static JSONObject row(SharedPreferences prefs,String ep) throws JSONException {
+    static JSONObject row(SharedPreferences prefs,String ep) throws JSONException {
         JSONArray list=new JSONArray(prefs.getString("history","[]"));
         for(int i=0;i<list.length();i++){
             JSONObject r=list.optJSONObject(i);
@@ -285,11 +285,29 @@ public final class SmokeRunner extends Instrumentation {
         Context target=getTargetContext();
         final String ep="player1".equals(mode)?"s1:e1":"s1:e2";
         SharedPreferences db=null;
+        ControlledAssetRead interrupted=null;
         SharedPreferences.OnSharedPreferenceChangeListener observer=(prefs,key)-> {
             if("history".equals(key))sample(prefs,ep);
         };
         try {
             if(!"app.liteflix.tv.debug".equals(target.getPackageName()))throw new IllegalArgumentException("wrong-target");
+            if(mode.equals("home")){
+                // Cold-process inspection of these two synthetic rows only. Do
+                // not launch a screen, resolve an endpoint or edit preferences.
+                SharedPreferences prior=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
+                result.putString("mode",mode);
+                for(int i=1;i<=2;i++){
+                    JSONObject saved=row(prior,"s1:e"+i);
+                    if(saved.length()!=0&& !(i==1?"signalA":"signalB").equals(saved.optString("cut")))
+                        throw new IllegalStateException("unexpected-cut");
+                    result.putLong("episode"+i+"Ms",saved.optLong("positionMs",-1));
+                    result.putBoolean("episode"+i+"Complete",saved.optBoolean("completed"));
+                    result.putLong("episode"+i+"RevisionMs",saved.optLong("updatedAtMs",-1));
+                }
+                result.putBoolean("readOnly",true);
+                code=Activity.RESULT_OK;
+                return;
+            }
             if(mode.equals("gestures")){
                 result.putString("mode",mode);
                 remotePanel(target);
@@ -308,7 +326,7 @@ public final class SmokeRunner extends Instrumentation {
                 code=Activity.RESULT_OK;
                 return;
             }
-            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("switch")))
+            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("recovery")||mode.equals("switch")))
                 throw new IllegalArgumentException("debug-fixtures-only");
             db=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
             JSONObject before=row(db,ep);
@@ -317,6 +335,7 @@ public final class SmokeRunner extends Instrumentation {
             result.putLong("previousMs",before.optLong("positionMs",-1));
             db.registerOnSharedPreferenceChangeListener(observer);
             note("starting prior="+result.getLong("previousMs"));
+            if(mode.equals("recovery"))interrupted=ControlledAssetRead.begin();
             if(mode.equals("fallback")) {
                 ActivityMonitor observe=addMonitor(PlayerActivity.class.getName(),null,false);
                 home=startActivitySync(new Intent(target,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -330,12 +349,24 @@ public final class SmokeRunner extends Instrumentation {
             }
             if(!(player instanceof PlayerActivity)) throw new IllegalStateException("player-did-not-open");
             note("entered-player");
+            if(interrupted!=null) {
+                new InterruptionProbe(this,player,result,interrupted).exercise(db,before,
+                    firstMs,lastMs,moved);
+                new HistoryExitProbe(this,player,db,ep,result).pauseCheckpoint();
+                code=Activity.RESULT_OK;
+                return;
+            }
             int retries=awaitMotion();
             note("earned-motion="+firstMs.get()+"->"+lastMs.get());
             result.putBoolean("motionAfterRetry",retries>0);
             if(retries>0)result.putString("failure","initial-playback-failed");
             else {
-                if(mode.equals("switch"))testChangeLine();
+                HistoryExitProbe checkpoint=new HistoryExitProbe(this,player,db,ep,result);
+                if(mode.equals("switch")){
+                    testChangeLine();
+                    checkpoint.remoteBack();
+                } else if(mode.equals("player1"))checkpoint.pauseCheckpoint();
+                else if(mode.equals("player2"))checkpoint.whileRunning();
                 code=Activity.RESULT_OK;
             }
         } catch(Exception e) {
@@ -343,6 +374,7 @@ public final class SmokeRunner extends Instrumentation {
             result.putString("failure",e instanceof IllegalStateException?e.getMessage():e.getClass().getSimpleName());
         } finally {
             if(db!=null)db.unregisterOnSharedPreferenceChangeListener(observer);
+            if(interrupted!=null)interrupted.close();
             result.putLong("firstMs",firstMs.get());
             result.putLong("laterMs",lastMs.get());
             result.putLong("wallMs",SystemClock.elapsedRealtime()-began);

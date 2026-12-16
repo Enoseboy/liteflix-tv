@@ -21,7 +21,7 @@ EXPECTED={
     "assets/airlab/b05.ts": "aec893d81b542e0242fbf5770dc4d516326b990e52bfeb5a6381b176ea49252e"
 }
 FORBIDDEN=('tv:lf-broadcast-lab','双频道切台实验','asset:///airlab/',
-           'Lapp/liteflix/tv/AirSession;', 'Lapp/liteflix/tv/AirWindow;',
+           'Lapp/liteflix/tv/ControlledAssetRead;', 'Lapp/liteflix/tv/AirSession;', 'Lapp/liteflix/tv/AirWindow;',
            'Lapp/liteflix/tv/AirSource;', 'Lapp/liteflix/tv/AirRemote;')
 def reject(condition,why):
     if condition:raise ValueError(why)

@@ -61,6 +61,7 @@ public final class PlayerActivity extends Activity {
     private int episodeIndex,routeIndex,mode,speed;
     private long generation,lastSaved,lastHintUntil,lastSeekAt;
     private PlaybackWatch clockWatch;
+    private final ResumeGate gate=new ResumeGate();
     private long lastObserved,playOrigin;
     private boolean stopped,started,paused,failed,completed,subtitles=true;
     private LocalRoute[] routes;
@@ -195,7 +196,7 @@ public final class PlayerActivity extends Activity {
         }
         if(!resolveOnce()){finish();return;}
         if(surface==null)buildUi();
-        attempts=0;
+        gate.fresh();attempts=0;
         load(routeIndex,library.resume(routes[routeIndex]));
         ui.removeCallbacks(this.timer);
         ui.post(this.timer);
@@ -203,6 +204,7 @@ public final class PlayerActivity extends Activity {
     @Override protected void onPause() {
         foreground=false;
         if(local!=null)local.pause();
+        if(gate.pending())paused=true;
         if (player!=null) {
             paused=true;
             clockWatch.pause(SystemClock.elapsedRealtime(),true);
@@ -237,6 +239,7 @@ public final class PlayerActivity extends Activity {
         }
     }
     private void dispose() {
+        gate.discard();
         ++generation;
         remote.sourceChanged(generation,SystemClock.elapsedRealtime());
         if (proof!=null) {
@@ -268,6 +271,7 @@ public final class PlayerActivity extends Activity {
         try {
             // Strictly asset-only: neither media, captions nor an HLS subresource can use HTTP.
             DataSource.Factory source=() -> new AssetDataSource(getApplicationContext());
+            if(BuildConfig.DEBUG)source=BundledSamples.guard(route,source);
             // The only progressive fixture is AVC MP4. Avoid constructing sniffers
             // for unrelated formats on low-power cold starts. HLS retains Media3's
             // normal playlist/segment extractors; the only data source is assets.
@@ -341,7 +345,12 @@ public final class PlayerActivity extends Activity {
                 @Override public void onPlayerError(PlaybackException e) {
                     if(!current()) return;
                     debug("player-error "+e.getErrorCodeName());
-                    ui.post(() -> { if(current()) fail("线路不可用",token); });
+                    DeliveryLoss loss=DeliveryLoss.from(e);
+                    ui.post(() -> {
+                        if(!current())return;
+                        if(loss!=null)holdForSignal(loss,token);
+                        else fail("线路不可用",token);
+                    });
                 }
             });
             active.setVideoFrameMetadataListener((ptsUs,releaseNs,format,mediaFormat) -> ui.post(() -> {
@@ -352,6 +361,7 @@ public final class PlayerActivity extends Activity {
                 proof.frame(ptsUs,active.getCurrentPosition(),active.getDuration());
                 long earned=proof.earned();
                 if(earned>=0 && earned!=lastObserved && attempt.accept(now)) {
+                    gate.proved();
                     if(lastObserved<0) {
                         debug("motion-confirmed ms="+earned+" "+format.width+"x"+format.height+" elapsedMs="+attempt.elapsed(now));
                         save();
@@ -389,6 +399,20 @@ public final class PlayerActivity extends Activity {
         watch.pause(SystemClock.elapsedRealtime(),paused || !active.getPlayWhenReady()
                 || active.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE);
     }
+    private void holdForSignal(DeliveryLoss loss,long token) {
+        if(stopped || token!=generation || failed || gate.pending())return;
+        long earned=proof==null?-1:proof.earned();
+        dispose();
+        if(!gate.hold(generation,route,loss,earned,playOrigin)) {
+            // Repeated interruption before confirmed progress: prompt for an
+            // explicit retry, do not spin or change line on a connectivity event.
+            failed=true;
+            debug("source-retry-exhausted");
+        } else {
+            debug("source-wait line="+routeIndex+" from="+gate.offset(route));
+        }
+        paint();
+    }
     private void fail(String reason,long token) {
         if(token!=generation||stopped||failed) return;
         if(attempts<routes.length) {
@@ -405,7 +429,7 @@ public final class PlayerActivity extends Activity {
     }
     private void switchLine(int target) {
         if(target<0 || target>=routes.length || route==null) return;
-        long resume=failed ? library.resume(route) :
+        long resume=gate.pending()?gate.offset(route):failed?library.resume(route):
                 proof!=null && proof.earned()>=0 ? proof.earned() : playOrigin;
         load(target,route.compatible(routes[target])?resume:0);
     }
@@ -414,7 +438,7 @@ public final class PlayerActivity extends Activity {
         LocalRoute[] next=BundledSamples.resolve(id,episodes.get(target));
         if(next.length==0) {hint("该集尚未接入线路",1800);return;}
         episodeIndex=target; routes=next;
-        attempts=0; paused=false;
+        gate.fresh();attempts=0;paused=false;
         load(0,library.resume(next[0]));
     }
     private void applySubtitles() {
@@ -432,9 +456,10 @@ public final class PlayerActivity extends Activity {
         debug("seek target="+p+" committed="+proof.earned());
     }
     private void toggle(boolean play) {
+        if(gate.pending()) {paused=!play;return;}
         if(failed||completed) {
             if(!play) return;
-            attempts=0; paused=false;
+            gate.fresh();attempts=0;paused=false;
             load(routeIndex,completed?0:library.resume(route));
             return;
         }
@@ -464,7 +489,7 @@ public final class PlayerActivity extends Activity {
         switch(a) {
             case PLAY: toggle(true); break;
             case PAUSE: toggle(false); break;
-            case TOGGLE: toggle(paused||failed||completed||player==null||!player.getPlayWhenReady()); break;
+            case TOGGLE: toggle(gate.pending()?paused:paused||failed||completed||player==null||!player.getPlayWhenReady()); break;
             case REWIND: seek(-10000); break;
             case FORWARD: seek(10000); break;
             case PREVIOUS: episode(episodeIndex-1); break;
@@ -475,7 +500,12 @@ public final class PlayerActivity extends Activity {
                 RemoteControls.Selection selection=remote.take(generation,episodes.size(),routes.length);
                 if(selection==null)break;
                 if(selection.kind==Action.CHOOSE_EPISODE) episode(selection.index);
-                else if(selection.index!=routeIndex) { attempts=0; switchLine(selection.index); }
+                else if(selection.index!=routeIndex) {
+                    long saved=gate.pending()?gate.offset(routes[selection.index]):-1;
+                    gate.fresh();attempts=0;
+                    if(saved>=0)load(selection.index,saved);
+                    else switchLine(selection.index);
+                }
                 break;
             case SUBTITLES:
                 if(route.captions==null) hint("暂无字幕",1200);
@@ -493,7 +523,16 @@ public final class PlayerActivity extends Activity {
             if(stopped)return;
             long now=SystemClock.elapsedRealtime();
             remote.expire(now);
-            if(player!=null&&!completed&&!failed) {
+            if(gate.pending()) {
+                long resume=gate.take(generation,route,now,foreground && hasWindowFocus() && !isFinishing(),paused);
+                if(resume>=0) {
+                    debug("source-retry line="+routeIndex+" from="+resume);
+                    // Reconnect to this line. A readiness signal does not visit
+                    // unrelated CDNs or consume the next automatic fallback.
+                    attempts=Math.max(0,attempts-1);
+                    load(routeIndex,resume);
+                }
+            } else if(player!=null&&!completed&&!failed) {
                 trackPause(player,clockWatch);
                 if(clockWatch.due(now)) {
                     debug("timeout phase="+(clockWatch.started()?"motion":"start")+" line="+routeIndex
@@ -511,13 +550,16 @@ public final class PlayerActivity extends Activity {
         long now=SystemClock.elapsedRealtime();
         remote.validate(generation,episodes.size(),routes.length,now);
         boolean panel=remote.layer==Layer.BAR, chooser=remote.layer==Layer.CHOOSER;
-        if (failed) notice.setText("播放失败  ·  确定重试  /  返回详情");
+        boolean waiting=gate.pending();
+        if(waiting)notice.setText(gate.connected()?(paused?"信号已恢复  ·  按播放继续":"信号已恢复  ·  准备重试"):
+                paused?"读取中断  ·  已暂停":"读取中断  ·  正在等候信号");
+        else if (failed) notice.setText("播放失败  ·  确定重试  /  返回详情");
         else if (completed) notice.setText("播放结束  ·  确定重播  /  返回详情");
         else if (paused && now>=lastHintUntil) notice.setText("已暂停");
         else if (!paused && now>=lastHintUntil && player!=null &&
                 player.getPlaybackState()==Player.STATE_BUFFERING) notice.setText("正在缓冲");
         boolean buffering=player!=null&&player.getPlaybackState()==Player.STATE_BUFFERING;
-        notice.setVisibility(!chooser&&(paused||failed||completed||buffering||now<lastHintUntil)?View.VISIBLE:View.GONE);
+        notice.setVisibility(!chooser&&(waiting||paused||failed||completed||buffering||now<lastHintUntil)?View.VISIBLE:View.GONE);
         info.setVisibility(remote.layer==Layer.INFO?View.VISIBLE:View.GONE);
         if(remote.layer==Layer.INFO) info.setText(getString(R.string.player_info,route.title,episodeIndex+1,route.label));
         bar.setVisibility(panel?View.VISIBLE:View.GONE);
@@ -532,7 +574,7 @@ public final class PlayerActivity extends Activity {
             options.setText(msg);
         }
         if(!panel)return;
-        long pos=player==null?0:Math.max(0,player.getCurrentPosition());
+        long pos=waiting?gate.offset(route):player==null?0:Math.max(0,player.getCurrentPosition());
         clock.setText(getString(R.string.player_clock,route.title,episodeIndex+1,time(pos),time(route.durationMs),route.label));
         progress.setProgress((int)Math.min(10000L,10000L*pos/route.durationMs));
         String[] labels={"退 10 秒",failed?"重试":completed?"重播":paused?"继续":"暂停","进 10 秒","选集","线路",

@@ -9,6 +9,11 @@ import java.util.List;
 
 /** Debug-only original signals, always labeled separately from real catalogue items. */
 final class BundledSamples {
+    @androidx.media3.common.util.UnstableApi
+    static androidx.media3.datasource.DataSource.Factory guard(LocalRoute route,
+            androidx.media3.datasource.DataSource.Factory assetOnly) {
+        return ControlledAssetRead.guard(route,assetOnly);
+    }
     static final String ID = "tv:lf-local-signal";
     static final String STUB = "movie:lf-local-boundary";
     static final String TITLE = "潮汐信号";

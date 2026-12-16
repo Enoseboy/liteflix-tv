@@ -6,6 +6,11 @@ import java.util.List;
 
 /** Production builds have no debug media, stubs or fixture authorizations. */
 final class BundledSamples {
+    @androidx.media3.common.util.UnstableApi
+    static androidx.media3.datasource.DataSource.Factory guard(LocalRoute route,
+            androidx.media3.datasource.DataSource.Factory assetOnly) {
+        return assetOnly;
+    }
     static boolean lab(String id,String episode){return false;}
     static LocalSignalSession openLab(android.app.Activity owner){throw new IllegalStateException();}
     static RecoveryMenu.Sample[] recovery() { return new RecoveryMenu.Sample[0]; }
