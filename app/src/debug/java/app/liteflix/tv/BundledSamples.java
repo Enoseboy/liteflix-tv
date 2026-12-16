@@ -14,6 +14,19 @@ final class BundledSamples {
             androidx.media3.datasource.DataSource.Factory assetOnly) {
         return ControlledAssetRead.guard(route,assetOnly);
     }
+    private static final String STEM = "tide-v1";
+    // No URL comes from catalogue fields. Only these three APK resources, never
+    // a top-level request, redirect target, arbitrary relative path or another origin.
+    static String artworkAsset(String method,String url,boolean top) {
+        if(top || !"GET".equals(method) || url==null || !url.startsWith(Policy.PREFIX))return null;
+        String leaf=url.substring(Policy.PREFIX.length());
+        switch(leaf) {
+            case "art/"+STEM+"-cover.webp":
+            case "art/"+STEM+"-wide.webp":
+            case "art/"+STEM+"-uhd.webp":return leaf;
+            default:return null;
+        }
+    }
     static final String ID = "tv:lf-local-signal";
     static final String STUB = "movie:lf-local-boundary";
     static final String TITLE = "潮汐信号";
@@ -57,6 +70,7 @@ final class BundledSamples {
         String group = isolated ? "开发验证" : "独立测试";
         items.put(new JSONObject().put("id", ID).put("title", TITLE).put("type","series")
                 .put("genre","本地合成样片").put("date","2026").put("keywords","chaoxixinhao cxxh signal")
+                .put("originalArtwork",new JSONObject().put("schema",1).put("item",ID).put("stem",STEM))
                 .put("sample",true).put("seasonCounts",new JSONObject().put("1",2))
                 .put("summary","两集原创合成信号。第一集是带字幕的 1080p HLS，第二集是 720p MP4。均有同集备用线路。"));
         items.put(new JSONObject().put("id",STUB).put("title","海上来信").put("type","movies")

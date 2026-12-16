@@ -71,7 +71,7 @@
   const navButtons = new Map(), memory = new Map(), rowMemory = new Map(), scrollMemory = new Map();
   const railScroll = new Map();
   let screen = 'home', navKey = 'home', modal = null, savedFocus = null, area = 'nav';
-  let query = '', heroToken = 0, heroSizeGuard = null, featuredIndex = 0, paintFeatured = null;
+  let query = '', featuredIndex = 0, paintFeatured = null;
   let typing = null, scope='';
   const searchHistory=new Map();
   const scopeLabels={movies:'电影',series:'剧集',all:'全部片库',youth:'少儿',children:'儿童',
@@ -235,6 +235,7 @@
     a.style.setProperty('--c1',c1);a.style.setProperty('--c2',c2);
     const status=routes.describe(d);
     append(a,abstractPoster(d),el('small',null,badgeType(d)+' / '+(d.year||'TV')),el('span','cover-title',Array.from(d.title).slice(0,13).join('')));
+    attachArt(a,d.artwork);
     const chip=el('span','route-chip',status.label);
     chip.dataset.route=status.kind;
     a.appendChild(chip);
@@ -269,31 +270,77 @@
     return Boolean(localArtwork(descriptor) && [naturalW,naturalH,cssW,cssH,dpr].every(n=>Number.isFinite(n)&&n>0) &&
       naturalW/naturalH>=1.6 && naturalW/naturalH<=2 && naturalW>=1280 && naturalW>=Math.ceil(cssW*dpr) && naturalH>=Math.ceil(cssH*dpr));
   }
-  function heroImage(target,descriptor,poster) {
-    const token=++heroToken; target.dataset.artMode='typographic';
-    if (!localArtwork(descriptor)) return;
-    const img=new Image();img.className='hero-art';img.alt='';
-    img.decoding='async';
-    img.addEventListener('load',()=>{
-      if (token!==heroToken || !target.isConnected) return;
-      const verifySize=()=>{
-        if (token!==heroToken || !target.isConnected) return;
-        const {width,height}=target.getBoundingClientRect();
-        const ok=artworkEligible(descriptor,img.naturalWidth,img.naturalHeight,width,height,window.devicePixelRatio||1);
-        if (ok && !img.isConnected) target.prepend(img);
-        if (!ok && img.isConnected) img.remove();
-        poster.hidden=ok;
-        target.dataset.artMode=ok?'licensed-native-size':'typographic';
-      };
-      verifySize();
-      if (window.ResizeObserver) {
-        if(heroSizeGuard)heroSizeGuard.disconnect();
-        heroSizeGuard=new ResizeObserver(verifySize);
-        heroSizeGuard.observe(target);
+  const artwork = new Map();
+  const observer = window.ResizeObserver ? new ResizeObserver(entries=>{
+    for(const entry of entries)verifyArtwork(entry.target);
+  }):null;
+  function detachArt(target) {
+    const state=artwork.get(target);
+    if(!state)return;
+    artwork.delete(target);
+    if(observer)observer.unobserve(target);
+    if(state.img)state.img.remove();
+    if(state.poster){
+      state.poster.hidden=false;
+      requestAnimationFrame(()=>verifyArtwork(state.poster));
+      target.dataset.artMode='typographic';
+    }
+  }
+  function verifyArtwork(target) {
+    const state=artwork.get(target);
+    if(!state)return;
+    if(!target.isConnected){detachArt(target);return;}
+    const {width,height}=target.getBoundingClientRect();
+    if(!width || !height)return; // hidden cover; ResizeObserver will revisit
+    const dpr=window.devicePixelRatio||1;
+    const spec=M.imageSpec(state.stem,state.poster?'hero':'cover',width,height,dpr);
+    if(spec && state.src===spec.src)return;
+    state.src=spec?spec.src:'';
+    if(state.img)state.img.remove();
+    state.img=null;
+    if(state.poster){
+      state.poster.hidden=false;
+      requestAnimationFrame(()=>verifyArtwork(state.poster));
+      target.dataset.artMode='typographic';
+    }
+    if(!spec || !localArtwork(spec))return;
+    const img=new Image();
+    state.img=img;
+    img.className=state.poster?'hero-art':'cover-local';
+    img.alt='';img.decoding='async';
+    // A late decode from an old selection, old layout or stale screen is inert.
+    const current=()=>target.isConnected && artwork.get(target)===state && state.img===img;
+    img.addEventListener('load',async ()=>{
+      if(!current() || typeof img.decode!=='function')return;
+      try {await img.decode();}catch(_){return;}
+      if(!current() || !img.complete || img.naturalWidth!==spec.width || img.naturalHeight!==spec.height)return;
+      if(state.poster && !artworkEligible(spec,img.naturalWidth,img.naturalHeight,width,height,dpr))return;
+      // Re-evaluate physical size before presenting even if resize events coalesced.
+      const bounds=target.getBoundingClientRect();
+      const now=M.imageSpec(state.stem,spec.kind,bounds.width,bounds.height,window.devicePixelRatio||1);
+      if(!now || now.src!==spec.src){state.src='';verifyArtwork(target);return;}
+      if(state.poster){
+        target.prepend(img);
+        state.poster.hidden=true;
+        target.dataset.artMode='licensed-native-size';
+      }else{
+        const ink=target.querySelector('.cover-ink');
+        if(ink)target.insertBefore(img,ink.nextSibling);
       }
     },{once:true});
-    img.src=descriptor.src;
+    // With no load, on decode failure, or on an undersized file the original
+    // text and upright vector cover are already visible. Never show broken art.
+    img.src=spec.src;
   }
+  function attachArt(target,stem,poster=null) {
+    detachArt(target);
+    if(!stem)return;
+    artwork.set(target,{stem,poster,img:null,src:''});
+    if(observer)observer.observe(target);
+    requestAnimationFrame(()=>verifyArtwork(target));
+  }
+  function measureArtwork(){for(const target of artwork.keys())verifyArtwork(target);}
+  window.addEventListener('resize',measureArtwork);
   function changeFeatured(delta) {
     const next=M.nextIndex(featuredIndex,delta,featured.length);
     if(next===featuredIndex)return false;
@@ -332,6 +379,7 @@
     paintFeatured=()=>{
       if (box.isConnected===false && box.parentNode) return;
       const d=featured[featuredIndex];
+      kicker.textContent=d.test?'本地样片  /  ORIGINAL SIGNAL':'今日精选  /  FEATURED';
       title.textContent=d.title;
       meta.textContent=[d.year,d.genre,d.country,d.rating?d.rating+' 分':'',routes.describe(d).label].filter(Boolean).join('　·　');
       desc.textContent=d.description;
@@ -346,12 +394,11 @@
       box.style.setProperty('--stage-glow',c2);
       box.style.setProperty('--stage-mid',c1);
       poster.style.setProperty('--poster-color',c2);
-      if(heroSizeGuard)heroSizeGuard.disconnect(); heroSizeGuard=null;
-      const previousArt=box.querySelector('.hero-art'); if(previousArt)previousArt.remove();
+      detachArt(box);
       box.dataset.artMode='typographic';
       poster.hidden=false;
-      const current=featuredIndex;
-      requestAnimationFrame(()=>{if(box.isConnected&&current===featuredIndex)heroImage(box,d.hero,poster);});
+      attachArt(poster,d.artwork);
+      attachArt(box,d.artwork,poster);
     };
     paintFeatured();
     let touch=null, ignoreClickBefore=0;
@@ -759,8 +806,8 @@
     view.appendChild(panel);
   }
   function render(){
-    if(heroSizeGuard)heroSizeGuard.disconnect();
-    heroSizeGuard=null;paintFeatured=null;
+    for(const target of artwork.keys())detachArt(target);
+    paintFeatured=null;
     const label=screen==='search'&&scope?scopeLabels[scope]+' · 栏目内搜索':labels[screen];
     for(const [k,b] of navButtons) k===parentTab() ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
     view.replaceChildren();

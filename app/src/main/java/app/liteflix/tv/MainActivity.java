@@ -111,6 +111,15 @@ public final class MainActivity extends Activity {
 
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
             String leaf=Policy.asset(r.getMethod(), r.getUrl().toString(), r.isForMainFrame());
+            if (BuildConfig.DEBUG && leaf==null) {
+                String image=BundledSamples.artworkAsset(r.getMethod(),r.getUrl().toString(),r.isForMainFrame());
+                if(image!=null) {
+                    try {
+                        return new WebResourceResponse("image/webp",null,200,"OK",
+                                Collections.singletonMap("X-Content-Type-Options","nosniff"),getAssets().open(image));
+                    } catch(IOException ignored) { /* keep the upright fallback, never navigate */ }
+                }
+            }
             if (leaf != null) {
                 try {
                     String type=leaf.endsWith(".css")?"text/css":

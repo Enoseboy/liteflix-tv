@@ -20,7 +20,12 @@ EXPECTED={
     "assets/airlab/b04.ts": "72ac7f0a2758040266747aac640023e0f4e250903480bbdc593161605dc7a827",
     "assets/airlab/b05.ts": "aec893d81b542e0242fbf5770dc4d516326b990e52bfeb5a6381b176ea49252e"
 }
-FORBIDDEN=('tv:lf-broadcast-lab','双频道切台实验','asset:///airlab/',
+ART={
+    "assets/art/tide-v1-wide.webp": "689bbdbfc2843f1595c166b805644149c2c34a8f967b14c47b5c08b438a1c657",
+    "assets/art/tide-v1-uhd.webp": "5adbd035502b4c2859eef1e6ce1bb60692dbdf3bcb3ef3940cdab6ca60ca68b8",
+    "assets/art/tide-v1-cover.webp": "b2db89f9ba258ad3bd6ca9bb8282da09c2eb2f7108d004a1943688374880a5da"
+}
+FORBIDDEN=('tide-v1','tv:lf-broadcast-lab','双频道切台实验','asset:///airlab/',
            'Lapp/liteflix/tv/ControlledAssetRead;', 'Lapp/liteflix/tv/AirSession;', 'Lapp/liteflix/tv/AirWindow;',
            'Lapp/liteflix/tv/AirSource;', 'Lapp/liteflix/tv/AirRemote;')
 def reject(condition,why):
@@ -33,6 +38,7 @@ def sources():
         for p in base.rglob('*'):
             if not p.is_file():continue
             reject(p.suffix in ('.mp4','.ts','.m3u8','.vtt'),str(p))
+            reject(p.relative_to(base).as_posix().startswith("assets/art/"),"development art must not ship")
             reject(bool(matching(p.read_bytes())),str(p))
     stub=(RELEASE/'java/app/liteflix/tv/BundledSamples.java').read_text()
     reject(not re.search(r'boolean lab\([^)]*\)\s*\{\s*return false;\s*\}',stub),'release gate')
@@ -40,6 +46,9 @@ def sources():
     reject('new RecoveryMenu.Sample[0]' not in stub,'release recovery')
     files={p.relative_to(DEBUG).as_posix():sha(p.read_bytes()) for p in (DEBUG/'assets/airlab').glob('*') if p.is_file()}
     reject(files!=EXPECTED,'unexpected/missing test media or wrong digest')
+    art={p.relative_to(DEBUG).as_posix():sha(p.read_bytes()) for p in (DEBUG/'assets/art').rglob('*') if p.is_file()}
+    reject(art!=ART,'unexpected/missing test art or wrong digest')
+    reject(not re.search(r'String artworkAsset\([^)]*\)\s*\{\s*return null;\s*\}',stub),'release art gate')
 def verify(apk,debug):
     aapt=pathlib.Path(os.environ.get('ANDROID_HOME') or os.environ['ANDROID_SDK_ROOT'])/'build-tools/36.0.0/aapt'
     text=subprocess.check_output([aapt,'dump','badging',apk],text=True)
@@ -50,6 +59,8 @@ def verify(apk,debug):
         reject(z.testzip() is not None or len(set(names))!=len(names),'invalid APK')
         media=[k for k in names if k.startswith('assets/') and k.endswith(('.mp4','.ts','.m3u8','.vtt'))]
         assets={k:sha(z.read(k)) for k in names if k.startswith('assets/airlab/')}
+        art={k:sha(z.read(k)) for k in names if k.startswith('assets/art/')}
+        reject(art!=(ART if debug else {}),'wrong artwork inventory')
         markers=set()
         for name in names:
             if name.endswith(('.dex','.js','.htm','.html','.arsc','.json')):
@@ -59,7 +70,7 @@ def verify(apk,debug):
         else:
             reject(bool(media or assets or markers),'test assets or lab entry in production')
     return dict(package=pkg,sha256=sha(apk.read_bytes()),bundledMedia=len(media),airSegments=len(assets),
-                markers=len(markers),labBytes=sum((DEBUG/n).stat().st_size for n in assets))
+                markers=len(markers),artFiles=len(art),artBytes=sum((DEBUG/n).stat().st_size for n in art),labBytes=sum((DEBUG/n).stat().st_size for n in assets))
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--release',type=pathlib.Path,help='optional existing approved release APK; no release task is run')
@@ -67,4 +78,4 @@ if __name__=='__main__':
     sources()
     debug=verify(ROOT/'app/build/outputs/apk/debug/app-debug.apk',True)
     release=verify(a.release,False) if a.release else None
-    print(json.dumps(dict(debug=debug,releaseSources='isolated',releaseApk=release,assetHashes=EXPECTED)))
+    print(json.dumps(dict(debug=debug,releaseSources='isolated',releaseApk=release,assetHashes=EXPECTED,artHashes=ART)))

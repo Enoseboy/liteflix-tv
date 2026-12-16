@@ -223,3 +223,14 @@ button:focus,input:focus{outline:calc(3 * var(--u)) solid var(--amber);outline-o
 .pagehead h1{display:inline-block}
 .rule-badge{display:inline-block;color:#a9c5da;font-size:calc(20 * var(--u));margin-left:calc(25 * var(--u));
   line-height:1.4;overflow-wrap:anywhere;max-width:100%}
+
+/* The title and action retain an opaque background; the wide stage is optional. */
+.hero[data-art-mode="licensed-native-size"]:before{
+  background:linear-gradient(90deg,#091422 0%,#0b1827f7 28%,#0e1c30d9 44%,#14263b32 67%,#0712230f 86%,#06132532 100%),
+    linear-gradient(0deg,#09162688 0%,transparent 23%,transparent 88%,#09162644 100%);
+}
+.cover-local{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}
+.hero-art,.cover-local{user-select:none;pointer-events:none}
+
+/* Let a verified cover breathe. The canonical title remains beneath the card. */
+.card-image .cover-local ~ .cover-title { display:none }

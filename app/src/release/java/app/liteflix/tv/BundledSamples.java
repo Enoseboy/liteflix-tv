@@ -6,6 +6,7 @@ import java.util.List;
 
 /** Production builds have no debug media, stubs or fixture authorizations. */
 final class BundledSamples {
+    static String artworkAsset(String method,String url,boolean top){return null;}
     @androidx.media3.common.util.UnstableApi
     static androidx.media3.datasource.DataSource.Factory guard(LocalRoute route,
             androidx.media3.datasource.DataSource.Factory assetOnly) {

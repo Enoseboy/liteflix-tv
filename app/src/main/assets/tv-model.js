@@ -115,6 +115,23 @@
     }
     return months;
   }
+  // The native shell owns provenance. Only a packaged first-party debug sample gets an
+  // exact local stem. Catalogue URLs or a row claiming to own some image never
+  // reach img.src. Release rejects the private fixture paths in native code.
+  function imageStem(row,test){
+    const kit=row && row.originalArtwork;
+    return test && row.sample===true && row.type==='series' && kit && kit.schema===1 &&
+      kit.item===row.id && typeof kit.stem==='string' && /^[a-z][a-z0-9-]{0,23}$/.test(kit.stem)
+      ?kit.stem:null;
+  }
+  function imageSpec(stem,kind,w,h,dpr) {
+    if(typeof stem!=='string' || !/^[a-z][a-z0-9-]{0,23}$/.test(stem) ||
+       ![w,h,dpr].every(x=>Number.isFinite(x)&&x>0))return null;
+    const needW=Math.ceil(w*dpr),needH=Math.ceil(h*dpr);
+    const presets=kind==='hero'?[['wide',1920,1080],['uhd',3840,2160]]:kind==='cover'?[['cover',720,1080]]:[];
+    const size=presets.find(s=>s[1]>=needW && s[2]>=needH);
+    return size?{src:'art/'+stem+'-'+size[0]+'.webp',width:size[1],height:size[2],kind,permission:'documented'}:null;
+  }
   function parseData(raw){
     const model=parse(raw)||{};
     const source=model.schema===1?arr(model.items):[];
@@ -126,6 +143,7 @@
       const summary=txt(row.summary);
       const tone=Array.from(id).reduce((v,k)=>(31*v+k.charCodeAt(0))%8,0);
       map.set(id,{id,title,type,date,genre,country,tone,rating,summary,
+        artwork:imageStem(row,arr(model.debugIds).includes(id)),
         metadata:taxonomy(type==='live'?null:row.metadata),
         year:/^\d{4}/.test(date)?date.slice(0,4):'',
         description:summary||[genre,country].filter(Boolean).join('  ·  ')||'暂无简介',
@@ -195,5 +213,5 @@
     const index=Math.max(0,Math.min(total-1,offset|0));
     return {total,index,items:list.slice(index*max,(index+1)*max)};
   }
-  return {parseData,parseLibrary,describe,routeCount,scopeItems,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
+  return {imageSpec,parseData,parseLibrary,describe,routeCount,scopeItems,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
 });

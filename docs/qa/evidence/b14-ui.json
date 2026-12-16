@@ -1,0 +1,345 @@
+{
+  "nodePassed": 29,
+  "androidRuntime": false,
+  "verifiedOnlinePlayback": false,
+  "synthetic": [
+    {
+      "case": "packed",
+      "apkSha256": "bc623c8055e95da292b0b60ad8b7b9fdc6a3d16d3c5b48756eb43a46395ca4b2",
+      "validatedAssets": 5
+    },
+    {
+      "case": "ui-empty",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "synthetic-zone-classification",
+      "viewport": 960,
+      "ready": 6,
+      "scopedSearch": 6,
+      "globalPreserved": true,
+      "detailFields": true,
+      "partialKnown": true,
+      "emptyStates": 4,
+      "realCatalog": false
+    },
+    {
+      "case": "four-tabs",
+      "viewport": 960,
+      "singleLevel": true,
+      "independentEmptyErrorLoadingChecks": 12
+    },
+    {
+      "case": "official-page-id-only",
+      "viewport": 960,
+      "originalFocus": true,
+      "blocked": 3,
+      "noPlaybackHistory": true,
+      "actualPageFetch": false,
+      "realCatalog": false
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 59,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "synthetic-zone-classification",
+      "viewport": 1920,
+      "ready": 6,
+      "scopedSearch": 6,
+      "globalPreserved": true,
+      "detailFields": true,
+      "partialKnown": true,
+      "emptyStates": 4,
+      "realCatalog": false
+    },
+    {
+      "case": "four-tabs",
+      "viewport": 1920,
+      "singleLevel": true,
+      "independentEmptyErrorLoadingChecks": 12
+    },
+    {
+      "case": "official-page-id-only",
+      "viewport": 1920,
+      "originalFocus": true,
+      "blocked": 3,
+      "noPlaybackHistory": true,
+      "actualPageFetch": false,
+      "realCatalog": false
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 59,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "synthetic-zone-classification",
+      "viewport": 3840,
+      "ready": 6,
+      "scopedSearch": 6,
+      "globalPreserved": true,
+      "detailFields": true,
+      "partialKnown": true,
+      "emptyStates": 4,
+      "realCatalog": false
+    },
+    {
+      "case": "four-tabs",
+      "viewport": 3840,
+      "singleLevel": true,
+      "independentEmptyErrorLoadingChecks": 12
+    },
+    {
+      "case": "official-page-id-only",
+      "viewport": 3840,
+      "originalFocus": true,
+      "blocked": 3,
+      "noPlaybackHistory": true,
+      "actualPageFetch": false,
+      "realCatalog": false
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 59,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    }
+  ],
+  "sanitizedCatalog": [
+    {
+      "case": "packed",
+      "apkSha256": "bc623c8055e95da292b0b60ad8b7b9fdc6a3d16d3c5b48756eb43a46395ca4b2",
+      "validatedAssets": 5
+    },
+    {
+      "case": "ui-empty",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "discovery",
+      "viewport": 960,
+      "localLabIdOnly": true,
+      "liveGroups": 8,
+      "officialIdHandoffs": 16,
+      "actualPageFetch": false,
+      "allListPagesTraversed": false,
+      "movies": 482,
+      "series": 713,
+      "library": 1195,
+      "live": 78,
+      "ranks": 80,
+      "topics": 12,
+      "topicRowsTraversed": 0,
+      "calendarDate": "2026-11-27",
+      "unclassified": [
+        "children",
+        "englishDocumentary",
+        "englishAnimation",
+        "youth",
+        "documentary",
+        "animation"
+      ],
+      "realPlaybackClaim": false,
+      "errorCount": 0
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "discovery",
+      "viewport": 1920,
+      "localLabIdOnly": true,
+      "liveGroups": 8,
+      "officialIdHandoffs": 16,
+      "actualPageFetch": false,
+      "allListPagesTraversed": true,
+      "movies": 482,
+      "series": 713,
+      "library": 1195,
+      "live": 78,
+      "ranks": 80,
+      "topics": 12,
+      "topicRowsTraversed": 480,
+      "calendarDate": "2026-11-27",
+      "unclassified": [
+        "children",
+        "englishDocumentary",
+        "englishAnimation",
+        "youth",
+        "documentary",
+        "animation"
+      ],
+      "realPlaybackClaim": false,
+      "errorCount": 0
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "discovery",
+      "viewport": 3840,
+      "localLabIdOnly": true,
+      "liveGroups": 8,
+      "officialIdHandoffs": 16,
+      "actualPageFetch": false,
+      "allListPagesTraversed": false,
+      "movies": 482,
+      "series": 713,
+      "library": 1195,
+      "live": 78,
+      "ranks": 80,
+      "topics": 12,
+      "topicRowsTraversed": 0,
+      "calendarDate": "2026-11-27",
+      "unclassified": [
+        "children",
+        "englishDocumentary",
+        "englishAnimation",
+        "youth",
+        "documentary",
+        "animation"
+      ],
+      "realPlaybackClaim": false,
+      "errorCount": 0
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    }
+  ],
+  "packedCalendar": {
+    "case": "calendar-model-vs-day-index",
+    "apkSha256": "bc623c8055e95da292b0b60ad8b7b9fdc6a3d16d3c5b48756eb43a46395ca4b2",
+    "sanitizedSnapshotSha256": "2ff095c61ad91bee9cc5fdff281ff84b68fb466a4d8df25a8933cc991629375b",
+    "details": [
+      {
+        "today": "2026-12-16",
+        "checked": 23,
+        "rows": 1115
+      },
+      {
+        "today": "2026-12-31",
+        "checked": 23,
+        "rows": 1080
+      },
+      {
+        "today": "2027-01-01",
+        "checked": 24,
+        "rows": 1112
+      }
+    ],
+    "views": 70,
+    "originalOrderChecked": true,
+    "urls": false,
+    "networkRequests": 0,
+    "errors": 0
+  },
+  "clean": {
+    "app-debug.apk": {
+      "filesMatched": 144,
+      "identicalFileBytes": false,
+      "cleanSha256": "9c1aacfa6edeb1a86935ec8dc749b0c81bfb25e565dd1d54ff9d87c9d008865e",
+      "incrementalSha256": "bc623c8055e95da292b0b60ad8b7b9fdc6a3d16d3c5b48756eb43a46395ca4b2"
+    },
+    "app-debug-androidTest.apk": {
+      "filesMatched": 7,
+      "identicalFileBytes": false,
+      "cleanSha256": "fa0b6e8c1773163371ce47d94077f667096c8462457778875a3778c0791f5305",
+      "incrementalSha256": "8d6202bb7bccc0303ffde84a6582d06c8cb745d949d9702824859004dddeaf83"
+    }
+  }
+}
