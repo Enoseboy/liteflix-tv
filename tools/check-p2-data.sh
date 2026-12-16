@@ -27,6 +27,11 @@ jvm=(java -ea -Djava.io.tmpdir="$run/tmp" -cp "$run/classes:$cp")
 if [[ -n "${LITEFLIX_FIXTURES:-}" ]]; then
     "${jvm[@]}" -Xmx96m app.liteflix.tv.data.CatalogSnapshotProbe "$LITEFLIX_FIXTURES"
 fi
+if [[ -n "${DISCOVERY_PHONE_REF:-}" ]]; then
+    TZ=UTC node tools/verify-tv-discovery-parity.cjs \
+      "${LITEFLIX_FIXTURES:?use a read-only phone checkout with the pinned commit}" \
+      "$DISCOVERY_PHONE_REF" "$run/classes" "$deps/json-20240303.jar" "$run"
+fi
 if [[ "${P2_PROBE_PUBLIC:-0}" == 1 ]]; then
     "${jvm[@]}" -Xmx96m app.liteflix.tv.data.CatalogSnapshotProbe --check-public
 fi
@@ -80,3 +85,4 @@ PY
         fi
     fi
 fi
+

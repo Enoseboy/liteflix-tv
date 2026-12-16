@@ -37,10 +37,12 @@ final class CatalogData {
     final List<String> calendar, featured;
     final List<Site> sites;
     final int pages, restricted;
+    final Classification classification;
 
     private CatalogData(String version, String checked, Map<String,Item> items, List<Rail> rails,
-                        List<Rail> rankings, List<String> calendar, List<Site> sites) {
+                        List<Rail> rankings, List<String> calendar, List<Site> sites, Classification classification) {
         this.version = version;
+        this.classification = classification;
         this.checked = checked;
         this.items = Collections.unmodifiableMap(items);
         this.rails = Collections.unmodifiableList(rails);
@@ -70,6 +72,7 @@ final class CatalogData {
         List<String> calendar = new ArrayList<>();
         List<Site> sites = new ArrayList<>();
         String checked;
+        Classification classification = Classification.missing(version);
         if (doc == Document.CATALOG) {
             checked = Wire.date(root.get("updated"), false);
             Wire.text(root.get("source"), 256, false);
@@ -89,6 +92,7 @@ final class CatalogData {
                 for (int count : item.seasons) totalEpisodes += count;
                 check(totalEpisodes <= 250000);
             }
+            classification = Classification.parse(root.opt("classification"), version, known, disk);
             Set<String> used = new HashSet<>();
             rails = parseRails(root.getJSONArray("rails"),known,used);
             check(!rails.isEmpty());
@@ -99,7 +103,7 @@ final class CatalogData {
             if (doc == Document.SOURCES) sites = sources(root.getJSONArray("sites"),fail,disk);
             else channels(root.getJSONArray("channels"),fail,items,disk);
         }
-        return new CatalogData(version,checked,items,rails,rankings,calendar,sites);
+        return new CatalogData(version,checked,items,rails,rankings,calendar,sites,classification);
     }
 
     private static int fail(JSONObject fail, String key) throws JSONException {
@@ -217,6 +221,8 @@ final class CatalogData {
             for (Rail rail : rankings) tops.put(rail.json());
             root.put("source","LiteFlix").put("updated",checked).put("items",all)
                 .put("rails",rows).put("rankings",tops).put("calendar",new JSONArray(calendar));
+            JSONObject enrichment = classification.encode();
+            if (enrichment != null) root.put("classification",enrichment);
         } else {
             JSONObject fail = new JSONObject();
             JSONArray rows = new JSONArray();

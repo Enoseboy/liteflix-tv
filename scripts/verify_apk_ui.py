@@ -72,6 +72,180 @@ def shot(p,name):
 def state(p):return p.evaluate("window.LiteFlixTVHome.diagnostics()")
 def key(p,*seq):
     for s in seq:p.keyboard.press({'L':'ArrowLeft','R':'ArrowRight','D':'ArrowDown','U':'ArrowUp','OK':'Enter','B':'Escape'}.get(s,s))
+def selected(p,group):
+    return p.locator('[data-rail="'+group+'"] [aria-pressed=true]').get_attribute('data-focus-key').split('|',1)[1]
+def group(p,name,direction='U',limit=14):
+    for _ in range(limit):
+        if state(p)['group']==name:return
+        key(p,direction)
+    raise AssertionError((name,state(p)))
+def grid_ids(p):
+    return p.locator('.grid-body .card').evaluate_all('a=>a.map(x=>x.dataset.focusKey.split("|").pop())')
+def assert_grid(p,ids):
+    for i in range(0,len(ids),24):
+        assert grid_ids(p)==ids[i:i+24],(i,state(p),len(grid_ids(p)))
+        if i+24>=len(ids):break
+        for _ in range(10):
+            if state(p)['group'].endswith('-pages'):break
+            key(p,'D')
+        assert state(p)['group'].endswith('-pages')
+        if state(p)['active'].endswith('|prev'):key(p,'R')
+        assert state(p)['active'].endswith('|next')
+        key(p,'OK')
+    return len(ids)
+def button_at(p,ends,max_steps=34):
+    for _ in range(max_steps):
+        if state(p)['active'].endswith('|'+ends):return
+        key(p,'R')
+    raise AssertionError((ends,state(p)))
+def detail_roundtrip(p):
+    before=state(p);key(p,'OK');assert state(p)['opened']
+    p.evaluate("testState.revision+='·'; window.LiteFlixTVHome.changed()")
+    key(p,'B')
+    after=state(p)
+    assert (before['screen'],before['active'])==(after['screen'],after['active'])
+def choice_visible(p,name):
+    return p.locator('[data-rail="'+name+'"] [aria-pressed=true]').evaluate(
+        's=>{const a=s.getBoundingClientRect(),b=s.parentNode.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1;}')
+def discovery_check(p,data,w):
+    # Isolated bridge, real projection only. No eval uses a URL or manufactures navigation state.
+    assert state(p)['screen']=='search'
+    key(p,'B');assert state(p)['screen']=='movies'
+    assert p.locator('#nav button span').all_text_contents()==['首页','电影','剧集','内容专区','影视聚合','我的']
+    key(p,'B','U','R');assert state(p)['screen']=='home'
+    group(p,'toolbar');key(p,'OK');assert state(p)['screen']=='search'
+    key(p,'B');assert state(p)['screen']=='home' and state(p)['group']=='toolbar'
+    key(p,'B','D','R')
+    items=data['items']; real=[x for x in items if x['id'] not in data['debugIds']]
+    films=[x['id'] for x in real if x['type']=='movies']
+    series=[x['id'] for x in real if x['type']=='series']
+    all_ids=[x['id'] for x in real if x['type']!='live']
+    channels=[x['id'] for x in real if x['type']=='live']
+    group(p,'filters')
+    if w==1920:
+        button_at(p,'clear');key(p,'OK')
+        assert_grid(p,films)
+        group(p,'filters')
+    button_at(p,'all');key(p,'OK')
+    assert state(p)['screen']=='all'
+    if w==1920:
+        assert_grid(p,all_ids)
+    else:assert grid_ids(p)==all_ids[:24]
+    key(p,'B');assert state(p)['screen']=='movies' and state(p)['active']=='filters|all'
+    key(p,'B','D','R');assert state(p)['screen']=='series'
+    if w==1920:assert_grid(p,series)
+    else:assert grid_ids(p)==series[:24]
+    key(p,'B','D','R');assert state(p)['screen']=='zones'
+    for code in ['youth','children','animation','documentary']:
+        if code!='youth':key(p,'R','OK')
+        assert state(p)['zone']==code
+        expected=data['sections'][code]
+        if expected['state']=='unclassified':
+            assert p.locator('[data-list-state=unclassified]').count()==1
+            assert not grid_ids(p)
+        if code in ('animation','documentary'):
+            key(p,'D','R','OK')
+            assert selected(p,'language')=='en'
+            if data['sections']['english'+code.capitalize()]['state']=='unclassified':
+                assert '原声语言' in p.locator('[data-list-state=unclassified]').text_content()
+                assert not grid_ids(p)
+            shot(p,'unclassified-'+code+'-'+str(w))
+            key(p,'U')
+    key(p,'B','D','R');assert state(p)['screen']=='aggregate'
+    assert selected(p,'aggregate')=='discovery' and selected(p,'discovery')=='calendar'
+    key(p,'D','D')
+    today=data['discovery']['today']
+    assert selected(p,'years')=='soon'
+    dates={x['id']:x.get('date','') for x in real}
+    up=[x for x in data['calendar'] if dates.get(x,'')>today]
+    if up:assert selected(p,'days')==min(dates[x] for x in up)
+    button_at(p,today[:4]);key(p,'OK','D')
+    if p.locator('[data-rail=months] button').count()>1:key(p,'R','OK')
+    key(p,'D')
+    if p.locator('[data-rail=days] button').count()>1:key(p,'R','OK')
+    date=selected(p,'days')
+    assert date.startswith(selected(p,'months')) and date.startswith(selected(p,'years'))
+    assert grid_ids(p)==[x for x in data['calendar'] if dates.get(x)==date][:24]
+    key(p,'D');detail_roundtrip(p)
+    assert selected(p,'days')==date
+    shot(p,'calendar-'+str(w))
+    group(p,'discovery');key(p,'R','OK','D')
+    rank_total=0
+    for n,r in enumerate(data['rankings']):
+        if n:key(p,'R','OK')
+        assert selected(p,'ranking')==r['id']
+        assert grid_ids(p)==r['ids']
+        assert p.locator('[data-rank]').evaluate_all('v=>v.map(x=>Number(x.dataset.rank))')==list(range(1,len(r['ids'])+1))
+        rank_total+=len(r['ids'])
+        if not n:
+            key(p,'D');detail_roundtrip(p);shot(p,'ranking-'+str(w));group(p,'ranking')
+    group(p,'discovery');key(p,'R','OK','D')
+    topics=data['discovery']['topics']
+    topic_total=0
+    for n,r in enumerate(topics):
+        if n:key(p,'R','OK')
+        assert selected(p,'topics')==r['id']
+        assert grid_ids(p)==r['ids'][:24]
+        if w==1920:topic_total+=assert_grid(p,r['ids']);group(p,'topics')
+        if r['id']=='week-anime':shot(p,'topics-'+str(w))
+    group(p,'aggregate');key(p,'R','OK')
+    assert selected(p,'aggregate')=='live'
+    assert grid_ids(p)==channels[:24]
+    if channels:
+        group(p,'live-0','D',5);detail_roundtrip(p)
+    assert not any(a[0]=='play' and a[1] in channels for a in p.evaluate('calls'))
+    shot(p,'channels-'+str(w))
+    if w==1920:assert_grid(p,channels)
+    key(p,'B','D','R');assert state(p)['screen']=='mine'
+    key(p,'OK');assert state(p)['screen']=='favorites'
+    key(p,'B','R','OK');assert state(p)['screen']=='history'
+    key(p,'B','R','OK');assert state(p)['screen']=='settings'
+    key(p,'B','R','OK');assert state(p)['screen']=='samples'
+    key(p,'B');shot(p,'mine-'+str(w))
+    assert state(p)['active']=='mine|samples'
+    key(p,'B','U','R');assert selected(p,'aggregate')=='live'
+    group(p,'aggregate');key(p,'L','OK')
+    assert selected(p,'discovery')=='topics' and selected(p,'topics')==topics[-1]['id']
+    assert choice_visible(p,'topics'), 'returning to the last topic must show the selected chip'
+    key(p,'D','L','L','OK')
+    assert selected(p,'days')==date
+    assert all(choice_visible(p,k) for k in ('years','months','days'))
+    assert p.locator('#view').evaluate('s=>s.scrollWidth<=s.clientWidth+1')
+    log('discovery',viewport=w,allListPagesTraversed=(w==1920),movies=len(films),series=len(series),library=len(all_ids),live=len(channels),
+        ranks=rank_total,topics=len(topics),topicRowsTraversed=topic_total,calendarDate=date,
+        unclassified=[n for n,v in data['sections'].items() if v['state']=='unclassified'],
+        realPlaybackClaim=False,errorCount=0)
+
+def sample_zones(p,w):
+    # Exercise the UI for positive, partial and failed projections separately from the real corpus.
+    sets={'youth':[0,1],'children':[2,3],'animation':[4,5,6],'englishAnimation':[5],
+          'documentary':[7,8,9],'englishDocumentary':[7,9]}
+    sections={k:{'state':'ready','ids':['movie:'+str(i) for i in ids],'knownCount':10,'totalCount':55}
+              for k,ids in sets.items()}
+    p.evaluate("s=>{testState.sections=s; testState.revision+='+'; LiteFlixTVHome.changed()}",sections)
+    key(p,'B','B','D','D','R');assert state(p)['screen']=='zones',state(p)
+    for kind in ('youth','children','animation','documentary'):
+        if kind!='youth':key(p,'R','OK')
+        assert grid_ids(p)==sections[kind]['ids']
+        assert '未标注' in p.locator('.quiet-note').text_content()
+        if kind in ('animation','documentary'):
+            key(p,'D','R','OK')
+            assert grid_ids(p)==sections['english'+kind.capitalize()]['ids']
+            key(p,'D');detail_roundtrip(p)
+            group(p,'zones')
+    key(p,'L','L','L','OK')
+    for mode in ('loading','error','unclassified','empty'):
+        p.evaluate("""state=>{testState.sections.youth={state,ids:[]};
+            testState.revision+='+';LiteFlixTVHome.changed()}""",mode)
+        assert p.locator('[data-list-state='+mode+']').count()==1 and not grid_ids(p)
+        if mode=='error':
+            key(p,'D','OK');assert state(p)['screen']=='settings'
+            key(p,'B');assert state(p)['screen']=='zones' and state(p)['active']=='retry|settings'
+            key(p,'U')
+    key(p,'D','OK');assert state(p)['screen']=='all';key(p,'B')
+    assert state(p)['active']=='zone-library|all'
+    assert not p.evaluate('calls')
+    log('synthetic-zone-classification',viewport=w,ready=6,partialKnown=True,emptyStates=4,realCatalog=False)
 def case(browser,w,dpr,kind):
     data=readData() if kind=='catalog' else {'schema':1,'items':[],'rails':[],'featured':[]}
     if kind!='empty':
@@ -124,7 +298,7 @@ def case(browser,w,dpr,kind):
         assert p.locator(':focus').get_attribute('data-focus-key')=='settings|version'
         p.evaluate("testSettings.update={state:'invalid'};window.LiteFlixTVHome.settingsChanged()")
         assert p.locator('.release-link').count()==0
-        key(p,'B');assert state(p)['area']=='nav'
+        key(p,'B');assert state(p)['screen']=='home'
     else:
         assert state(p)['group']=='hero'
         assert p.locator('.rail').count()<=3
@@ -165,7 +339,7 @@ def case(browser,w,dpr,kind):
             key(p,'D','D','D','OK')
             assert p.locator('.grid-body .card').count()<=24
             assert state(p)['group']=='movies-0'
-            key(p,'B','D','D','D','D','D','R')
+            p.evaluate("window.LiteFlixTVHome.key('search')")
             assert state(p)['screen']=='search'
             key(p,'OK');assert p.locator('#tv-keyboard').is_visible()
             key(p,'B')
@@ -175,6 +349,10 @@ def case(browser,w,dpr,kind):
             assert state(p)['opened']==sample['id']
             key(p,'B')
             assert state(p)['query']=='cxxh'
+    if kind=='catalog' and not a.catalog:
+        p.set_default_timeout(2500);sample_zones(p,w)
+    if kind=='catalog' and a.catalog and data.get('discovery'):
+        p.set_default_timeout(2500);discovery_check(p,data,w)
     assert not errors and not blocked,(errors,blocked)
     log('ui-'+kind,viewport=w,dpr=dpr,projectionEntries=len(data['items'])-len(data.get('debugIds',[])),
         networkRequests=len(blocked),errors=len(errors),fakeBridge=True)

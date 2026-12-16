@@ -94,10 +94,11 @@ public final class NativeBoundaryTest {
             assertNotNull(KeyMap.action(k));assertTrue(KeyMap.shouldSend(0,1,KeyMap.action(k)));
             assertFalse(KeyMap.shouldSend(1,0,KeyMap.action(k)));
         }
-        for(int k:new int[]{23,66,160,85,4,111}) {
+        for(int k:new int[]{23,66,160,85,4,111,84}) {
             assertTrue(KeyMap.shouldSend(0,0,KeyMap.action(k)));
             assertFalse(KeyMap.shouldSend(0,2,KeyMap.action(k)));
         }
+        assertEquals("search",KeyMap.action(84));
         assertNull(KeyMap.action(999));
     }
     @Test public void hiddenPlaybackHasNoTabCrawl() {

@@ -92,3 +92,66 @@ test('only debug variant contains sample media; release variant has no binding',
   const playlist=fs.readFileSync(path.join(root,'app/src/debug/assets/signal/main.m3u8'),'utf8');
   assert.match(playlist,/#EXT-X-ENDLIST/);assert.doesNotMatch(playlist,/https?:|\/|\.\./);
 });
+
+const listed=(id,title,type='movies',date='2026-03-02')=>({id,title,type,date,country:'US'});
+const catalog=()=>({schema:1,items:[
+  listed('m:a','英文纪录片 动画 少儿 儿童'),listed('m:b','乙','series','2026-03-03'),
+  listed('m:c','丙','movies','2026-03-03'),listed('m:d','丁','series','2026-01-05'),
+  listed('m:sample','样片'),listed('live:z','频道','live')],
+  debugIds:['m:sample'],calendar:['m:b','m:a','m:c','m:d','live:z','m:sample'],
+  rankings:[{id:'abc',title:'榜',ids:['m:c','m:a','m:b','m:d']}],
+  discovery:{state:'ready',today:'2026-03-02',yearChoices:['2027','2026','2025'],topics:[
+    {id:'week-anime',title:'本周漫剧',ids:['m:d','m:a']}]}
+});
+test('the full library excludes the development sample and live channels, independent of rails',()=>{
+  const d=M.parseData(catalog());
+  assert.deepEqual(d.all.map(v=>v.id),['m:a','m:b','m:c','m:d']);
+  assert.deepEqual(d.sections.movies.entries.map(v=>v.id),['m:a','m:c']);
+  assert.deepEqual(d.sections.series.entries.map(v=>v.id),['m:b','m:d']);
+});
+test('audience, genre and original language are never inferred from titles, country, or curated topics',()=>{
+  const d=M.parseData(catalog());
+  for(const id of ['youth','children','animation','englishAnimation','documentary','englishDocumentary']){
+    assert.equal(d.sections[id].state,'unclassified');
+    assert.equal(d.sections[id].entries.length,0);
+  }
+  assert.equal(d.discovery.topics[0].entries.length,2);
+});
+test('only explicit section IDs populate the filters; do not duplicate or promote live or samples',()=>{
+  const doc=catalog();
+  doc.sections={animation:{state:'ready',ids:['m:b','m:b','live:z','m:sample','missing']},
+    englishAnimation:{state:'empty',ids:[]},youth:{state:'ready',ids:['m:d']},
+    children:{state:'ready',ids:['m:a']}};
+  const d=M.parseData(doc);
+  assert.deepEqual(d.sections.animation.entries.map(x=>x.id),['m:b']);
+  assert.equal(d.sections.englishAnimation.state,'empty');
+  assert.equal(d.sections.children.entries[0].id,'m:a');
+  assert.equal(d.sections.youth.entries[0].id,'m:d');
+});
+test('catalog status distinguishes cold loading, refresh error, empty results and stale data',()=>{
+  const err={error:'timeout',stale:true};
+  const input={schema:1,items:[],catalogStatus:{catalog:err},refreshing:true};
+  assert.equal(M.parseData(input).sections.movies.state,'loading');
+  input.refreshing=false;assert.equal(M.parseData(input).sections.movies.state,'error');
+  input.catalogStatus.catalog={lastSuccessMs:4400};assert.equal(M.parseData(input).sections.movies.state,'empty');
+  assert.equal(M.parseData({...catalog(),catalogStatus:{catalog:err}}).sections.movies.state,'ready');
+});
+test('calendar excludes invalid dates and today from upcoming, preserving source ties and order',()=>{
+  const m=M.parseData(catalog()).discovery;
+  assert.deepEqual(M.timeline(m,'soon').flatMap(month=>month.entries.map(x=>x.id)),['m:b','m:c']);
+  assert.deepEqual(M.timeline(m,'2026').map(month=>month.days.map(d=>d.key)),[['2026-03-03','2026-03-02'],['2026-01-05']]);
+  assert.deepEqual(M.timeline(m,'2026')[0].days[0].entries.map(x=>x.id),['m:b','m:c']);
+  assert.deepEqual(M.timeline(m,'2025'),[]);
+  assert.equal(M.calendarDate('2024-02-29'),true);
+  for(const s of ['2026-02-29','2026-2-28','0000','2026-11-31','2026','12'])assert.equal(M.calendarDate(s),false);
+});
+test('rankings preserve upstream order and topics stay complete beyond the home rail cutoff',()=>{
+  const d=catalog();d.items=Array.from({length:70},(_,i)=>listed('movie:'+i,'电影'+i));
+  const ids=d.items.map(x=>x.id).reverse();
+  d.rankings=[{id:'rank',title:'榜单',ids:ids.slice(0,20)}];
+  d.rails=[{id:'new',title:'新片',ids}];d.discovery.topics=d.rails;
+  const m=M.parseData(d);
+  assert.deepEqual(m.discovery.ranking[0].entries.map(x=>x.id),ids.slice(0,20));
+  assert.equal(m.discovery.topics[0].entries.length,70);
+  assert.equal(m.rails[0].items.length,35);
+});

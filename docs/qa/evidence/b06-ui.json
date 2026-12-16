@@ -1,0 +1,265 @@
+{
+  "nodePassed": 18,
+  "androidRuntime": false,
+  "verifiedOnlinePlayback": false,
+  "synthetic": [
+    {
+      "case": "packed",
+      "apkSha256": "8d004fb83a617f8dbfe80022fcce4cfb541fbe534572bd4fd42a55263a28d559",
+      "validatedAssets": 5
+    },
+    {
+      "case": "ui-empty",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "synthetic-zone-classification",
+      "viewport": 960,
+      "ready": 6,
+      "partialKnown": true,
+      "emptyStates": 4,
+      "realCatalog": false
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 56,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "synthetic-zone-classification",
+      "viewport": 1920,
+      "ready": 6,
+      "partialKnown": true,
+      "emptyStates": 4,
+      "realCatalog": false
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 56,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "synthetic-zone-classification",
+      "viewport": 3840,
+      "ready": 6,
+      "partialKnown": true,
+      "emptyStates": 4,
+      "realCatalog": false
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 56,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    }
+  ],
+  "sanitizedCatalog": [
+    {
+      "case": "packed",
+      "apkSha256": "8d004fb83a617f8dbfe80022fcce4cfb541fbe534572bd4fd42a55263a28d559",
+      "validatedAssets": 5
+    },
+    {
+      "case": "ui-empty",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "ui-isolated",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 0,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "discovery",
+      "viewport": 960,
+      "allListPagesTraversed": false,
+      "movies": 482,
+      "series": 713,
+      "library": 1195,
+      "live": 78,
+      "ranks": 80,
+      "topics": 12,
+      "topicRowsTraversed": 0,
+      "calendarDate": "2026-11-27",
+      "unclassified": [
+        "children",
+        "englishDocumentary",
+        "englishAnimation",
+        "youth",
+        "documentary",
+        "animation"
+      ],
+      "realPlaybackClaim": false,
+      "errorCount": 0
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 960,
+      "dpr": 2,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "discovery",
+      "viewport": 1920,
+      "allListPagesTraversed": true,
+      "movies": 482,
+      "series": 713,
+      "library": 1195,
+      "live": 78,
+      "ranks": 80,
+      "topics": 12,
+      "topicRowsTraversed": 480,
+      "calendarDate": "2026-11-27",
+      "unclassified": [
+        "children",
+        "englishDocumentary",
+        "englishAnimation",
+        "youth",
+        "documentary",
+        "animation"
+      ],
+      "realPlaybackClaim": false,
+      "errorCount": 0
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 1920,
+      "dpr": 1,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    },
+    {
+      "case": "discovery",
+      "viewport": 3840,
+      "allListPagesTraversed": false,
+      "movies": 482,
+      "series": 713,
+      "library": 1195,
+      "live": 78,
+      "ranks": 80,
+      "topics": 12,
+      "topicRowsTraversed": 0,
+      "calendarDate": "2026-11-27",
+      "unclassified": [
+        "children",
+        "englishDocumentary",
+        "englishAnimation",
+        "youth",
+        "documentary",
+        "animation"
+      ],
+      "realPlaybackClaim": false,
+      "errorCount": 0
+    },
+    {
+      "case": "ui-catalog",
+      "viewport": 3840,
+      "dpr": 1,
+      "projectionEntries": 1273,
+      "networkRequests": 0,
+      "errors": 0,
+      "fakeBridge": true
+    }
+  ],
+  "packedCalendar": {
+    "case": "calendar-model-vs-day-index",
+    "apkSha256": "8d004fb83a617f8dbfe80022fcce4cfb541fbe534572bd4fd42a55263a28d559",
+    "sanitizedSnapshotSha256": "579a9287fa8c01ff0a40b303e1a469d480dfdd884d217c2c6f6e437777a4058c",
+    "details": [
+      {
+        "today": "2026-12-16",
+        "checked": 23,
+        "rows": 1115
+      },
+      {
+        "today": "2026-12-31",
+        "checked": 23,
+        "rows": 1080
+      },
+      {
+        "today": "2027-01-01",
+        "checked": 24,
+        "rows": 1112
+      }
+    ],
+    "views": 70,
+    "originalOrderChecked": true,
+    "urls": false,
+    "networkRequests": 0,
+    "errors": 0
+  }
+}

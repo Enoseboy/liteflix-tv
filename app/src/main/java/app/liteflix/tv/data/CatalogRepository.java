@@ -212,12 +212,22 @@ public final class CatalogRepository {
             return out;
         }
         public JSONObject toBootstrapJson() throws JSONException { return projection(true); }
+
+        /** Monthly and daily TV discovery axis, transmitting stable IDs only. */
+        public JSONObject discoveryCalendar(String selector) throws JSONException {
+            return discoveryCalendar(selector,CatalogDiscovery.today(capturedAt));
+        }
+        JSONObject discoveryCalendar(String selector,String today) throws JSONException {
+            return CatalogDiscovery.calendar(view[Document.CATALOG.ordinal()].data,selector,today);
+        }
         public JSONObject toCompactJson() throws JSONException { return projection(false); }
 
         private JSONObject projection(boolean full) throws JSONException {
             JSONArray items = new JSONArray(), rails = new JSONArray(), rankings = new JSONArray();
             JSONArray featured = new JSONArray(), calendar = new JSONArray();
-            CatalogData cat = view[Document.CATALOG.ordinal()].data;
+            Slot catalog = view[Document.CATALOG.ordinal()];
+            CatalogData cat = catalog.data;
+            String state = cat!=null ? "ready" : catalog.error.equals("empty") ? "loading" : "error";
             CatalogData live = view[Document.LIVE.ordinal()].data;
             if (cat != null) {
                 for (CatalogData.Item item : cat.items.values()) items.put(item.json(full));
@@ -231,7 +241,9 @@ public final class CatalogRepository {
             }
             return new JSONObject().put("schema", 1).put("revision", revision())
                     .put("items", items).put("featured", featured).put("rails", rails)
-                    .put("rankings", rankings).put("calendar", calendar).put("catalogStatus", status());
+                    .put("rankings", rankings).put("calendar", calendar).put("catalogStatus", status())
+                    .put("sections",CatalogDiscovery.sections(cat,state))
+                    .put("discovery",CatalogDiscovery.menu(cat,state,CatalogDiscovery.today(capturedAt)));
         }
     }
 }

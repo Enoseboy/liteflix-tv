@@ -31,6 +31,71 @@
     }
     return {favorites,history};
   }
+  const sectionCodes=['movies','series','youth','children','animation','englishAnimation','documentary','englishDocumentary'];
+  const sectionState=['ready','empty','unclassified','loading','error'];
+  function calendarDate(s){
+    if(!/^\d{4}-\d\d-\d\d$/.test(s||''))return false;
+    const d=new Date(s+'T00:00:00Z');
+    return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;
+  }
+  function derive(model,map,data){
+    // Taxonomy belongs to the validated native snapshot. No guesses from title,
+    // country, poster, or membership in an unrelated curated rail.
+    const all=data.filter(x=>!x.test&&x.type!=='live');
+    const lookup=ids=>unique(arr(ids)).filter(valid).map(id=>map.get(id)).filter(x=>x&&!x.test&&x.type!=='live');
+    const status=(model.catalogStatus||{}).catalog||{};
+    const defaultState=all.length?'ready':model.refreshing?'loading':
+      status.error?'error':status.lastSuccessMs?'empty':'loading';
+    const sections={};
+    for(const k of sectionCodes){
+      const v=(model.sections||{})[k]||{};
+      const broad=k==='movies'||k==='series';
+      const entries=broad?all.filter(x=>x.type===k):lookup(v.ids);
+      const state=entries.length?'ready':!all.length?defaultState:
+        broad?'empty':sectionState.includes(v.state)&&v.state!=='ready'?v.state:
+        v.state==='ready'?'error':'unclassified';
+      sections[k]={state,entries,totalCount:Math.max(0,Math.trunc(v.totalCount)||all.length),
+        knownCount:Math.max(0,Math.trunc(v.knownCount)||0)};
+    }
+    const d=model.discovery||{};
+    const groups=rows=>{
+      const seen=new Set();
+      return arr(rows).filter(r=>{
+        if(!r||!valid(r.id)||!txt(r.title)||seen.has(r.id))return false;
+        seen.add(r.id);return true;
+      }).map(r=>({id:r.id,title:txt(r.title),entries:lookup(r.ids)}));
+    };
+    const calendar=lookup(model.calendar).filter(x=>calendarDate(x.date));
+    const years=unique(arr(d.yearChoices).filter(y=>typeof y==='string'&&/^\d{4}$/.test(y))).slice(0,24);
+    const today=calendarDate(d.today)?d.today:'';
+    const state=sectionState.includes(d.state)?d.state:defaultState;
+    const discovery={state,today,years,calendar,ranking:groups(model.rankings),
+      topics:groups(Array.isArray(d.topics)?d.topics:arr(model.rails).filter(r=>r&&r.id!=='trending').slice(0,12))};
+    return {sections,discovery,all,defaultState};
+  }
+  function timeline(d,selector){
+    const soon=selector==='soon';
+    if(soon&&!d.today||!soon&&!d.years.includes(selector))return [];
+    // Include the original index to preserve ties on TV WebView versions
+    // that do not implement stable Array.sort yet.
+    const selected=d.calendar.map((item,order)=>({item,order}))
+      .filter(x=>soon?x.item.date>d.today:x.item.date.slice(0,4)===selector)
+      .sort((a,b)=>{
+        const left=a.item.date,right=b.item.date;
+        return left===right?a.order-b.order:(left<right?-1:1)*(soon?1:-1);
+      });
+    const months=[];
+    for(const {item} of selected){
+      const key=item.date.slice(0,7);
+      let month=months[months.length-1];
+      if(!month||month.key!==key)months.push(month={key,days:[],entries:[]});
+      let day=month.days[month.days.length-1];
+      if(!day||day.key!==item.date)month.days.push(day={key:item.date,entries:[]});
+      day.entries.push(item);
+      month.entries.push(item);
+    }
+    return months;
+  }
   function parseData(raw){
     const model=parse(raw)||{};
     const source=model.schema===1?arr(model.items):[];
@@ -57,7 +122,9 @@
       if(featured.length>=12)break;
       if(item.type!=='live'&&!item.test&&!featured.some(x=>x.id===item.id))featured.push(item);
     }
-    return {data,map,rails,featured,lib:parseLibrary(model.library),ready:model.schema===1,
+    const details=derive(model,map,data);
+    return {data,map,rails,featured,sections:details.sections,discovery:details.discovery,all:details.all,
+      defaultState:details.defaultState,lib:parseLibrary(model.library),ready:model.schema===1,
       counts:model.catalogStatus||{},revision:txt(model.revision),version:txt(model.version),
       refreshing:model.refreshing===true,pinyin:model.pinyin===true};
   }
@@ -86,5 +153,5 @@
     const index=Math.max(0,Math.min(total-1,offset|0));
     return {total,index,items:list.slice(index*max,(index+1)*max)};
   }
-  return {parseData,parseLibrary,describe,search,nextIndex,pages,parse,valid,unique};
+  return {parseData,parseLibrary,describe,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
 });

@@ -16,9 +16,19 @@
     i.setAttribute('aria-hidden','true'); return i;
   };
   const screens = [
-    ['home','首页','home'],['movies','电影','film'],['series','剧集','series'],['live','直播','live'],
-    ['favorites','收藏','favorite'],['history','观看历史','history'],['search','搜索','search'],['settings','设置','settings']
+    ['home','首页','home'],['movies','电影','film'],['series','剧集','series'],
+    ['zones','内容专区','zones'],['aggregate','影视聚合','discover'],['mine','我的','user']
   ];
+  const labels = {favorites:'收藏',history:'观看历史',search:'搜索',settings:'设置',samples:'本地样片',all:'全部片库'};
+  for(const [code,label] of screens)labels[code]=label;
+  const childParent={favorites:'mine',history:'mine',settings:'mine',samples:'mine'};
+  const scene={zone:'youth',language:{animation:'all',documentary:'all'},aggregate:'discovery',
+    dive:'calendar',ranking:'',topics:'',calendar:'soon',months:new Map(),days:new Map()};
+  const branchStack=[];
+  function parentTab(){
+    return childParent[screen]||((screen==='all'||screen==='search')&&branchStack.length
+        ?branchStack[0].root:screen);
+  }
   const styles = [
     ['#273449','#4f7777'],['#2b3552','#674775'],['#3d3748','#93644a'],['#142f46','#337887'],
     ['#403443','#805159'],['#212e58','#4e6897'],['#323d32','#617351'],['#4d3437','#8b4f48']
@@ -97,25 +107,54 @@
     if (scroll && view.contains(n)) n.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});
     return document.activeElement===n;
   }
-  function navFocus() { return putFocus(navButtons.get(screen),false); }
+  function navFocus() { return putFocus(navButtons.get(parentTab())||navButtons.get("home"),false); }
   function enterMain() {
-    return putFocus(findCard(memory.get(screen)) || view.querySelector('[data-entry]') || view.querySelector('[data-focus-group]'));
+    return putFocus(findCard(memory.get(screen)) || view.querySelector('[data-entry]') || view.querySelector('[data-focus-group]:not([data-focus-group=toolbar])')||findCard('toolbar|search'));
   }
   function rememberScroll() {
     scrollMemory.set(screen,view.scrollTop);
     for(const rail of view.querySelectorAll('[data-rail]')) railScroll.set(screen+'|'+rail.dataset.rail,rail.scrollLeft);
   }
+  function showChoice(rail) {
+    if(!rail.classList.contains('chip-track')||rail.scrollWidth<=rail.clientWidth)return;
+    const selected=rail.querySelector('[aria-pressed=true]');
+    if(!selected)return;
+    const item=selected.getBoundingClientRect(),bounds=rail.getBoundingClientRect();
+    // Never scroll an ancestor vertically just to reveal a chosen date, chart or topic.
+    if(item.left<bounds.left)rail.scrollLeft+=Math.floor(item.left-bounds.left);
+    else if(item.right>bounds.right)rail.scrollLeft+=Math.ceil(item.right-bounds.right);
+  }
   function restoreScroll() {
     view.scrollTop=scrollMemory.get(screen)||0;
-    for(const rail of view.querySelectorAll('[data-rail]')) rail.scrollLeft=railScroll.get(screen+'|'+rail.dataset.rail)||0;
+    for(const rail of view.querySelectorAll('[data-rail]')){
+      rail.scrollLeft=railScroll.get(screen+'|'+rail.dataset.rail)||0;
+      showChoice(rail);
+    }
   }
   function openScreen(id) {
-    if (!navButtons.has(id)) return false;
+    if (!Object.prototype.hasOwnProperty.call(labels,id)) return false;
     if (id!==screen) {
       rememberScroll();
+      if(navButtons.has(id))branchStack.length=0;
+      else branchStack.push({from:screen,root:parentTab(),area,navKey,key:document.activeElement.dataset.focusKey});
       screen=id; render(); restoreScroll();
     }
     return enterMain() || navFocus();
+  }
+  function returnToParent(){
+    if(!branchStack.length)return false;
+    rememberScroll();
+    const parent=branchStack.pop();
+    screen=parent.from;
+    restoring=parent.key||'';
+    render();restoreScroll();restoring='';
+    if(parent.area==='nav')return putFocus(navButtons.get(parent.navKey),false)||navFocus();
+    return putFocus(findCard(parent.key))||enterMain()||navFocus();
+  }
+  function globalSearch(){
+    if(typing||modal)return true;
+    if(screen!=='search')openScreen('search');
+    return putFocus(findCard('query|keyboard'))||enterMain();
   }
   // Local vector poster system. No remote image URL, borrowed cover or blurry upscaled art.
   function abstractPoster(item) {
@@ -375,7 +414,7 @@
     append(form,bar,output);
     results(); return form;
   }
-  function pageRows(host,key,entries,headline,size=24){
+  function pageRows(host,key,entries,headline,size=24,ranked=false){
     if(restoring.startsWith(key+'|')) {
       const match=entries.findIndex(x=>key+'|'+x.id===restoring);
       if(match>=0)pager.set(key,Math.floor(match/size));
@@ -391,6 +430,12 @@
       for(const d of page.items.slice(start,start+6)){
         const b=smallCard(d,key+'-'+start);
         b.dataset.focusKey=key+'|'+d.id;
+        if(ranked){
+          const rank=page.index*size+start+rail.childNodes.length+1;
+          b.dataset.rank=String(rank);
+          b.setAttribute('aria-label','第 '+rank+' 名，'+b.getAttribute('aria-label'));
+          b.querySelector('.card-image').appendChild(el('em','rank-number',String(rank).padStart(2,'0')));
+        }
         rail.appendChild(b);
       }
       band.appendChild(rail);
@@ -412,8 +457,17 @@
     host.appendChild(section);
   }
   function makeGrid(kind){
-    const hasReal=data.some(x=>!x.test&&x.type===kind);
-    const list=data.filter(x=>x.type===kind&&(!hasReal||!x.test));
+    const list=kind==='all'?doc.all:kind==='live'?data.filter(x=>x.type==='live'&&!x.test):doc.sections[kind].entries;
+    if(!list.length){
+      const status=doc.counts.live||{};
+      const state=kind==='live' ? (doc.refreshing?'loading':status.error?'error':status.lastSuccessMs?'empty':'loading'):
+        kind==='all'?doc.defaultState:doc.sections[kind].state;
+      localStatus(state,kind==='live'?'当前直播清单为空。':'当前目录没有此类片目。');
+      if(kind==='movies'||kind==='series'){
+        const links=el('div','actions');allEntry(links,'filters');view.appendChild(links);
+      }
+      return;
+    }
     const group=el('div','actions filters');
     const fields=kind==='live'?[['genre','频道组']]:[['year','年份'],['country','地区']];
     const values=filters.get(kind)||{};
@@ -430,6 +484,7 @@
       });
       group.appendChild(markFocusable(b,'filters',focusKey));
     }
+    if(kind==='movies'||kind==='series')allEntry(group,'filters');
     if(group.childNodes.length) {
       group.appendChild(markFocusable(button('pill','重置',()=>{
         filters.delete(kind);pager.set(kind,0);render();enterMain();
@@ -437,7 +492,125 @@
       view.appendChild(group);
     }
     const matches=list.filter(x=>fields.every(([k])=>!values[k]||x[k]===values[k]));
-    pageRows(view,kind,matches,kind==='live'?'频道清单':'完整片库');
+    pageRows(view,kind,matches,kind==='live'?'频道清单':kind==='all'?'全部片库':kind==='movies'?'完整电影片库':'完整剧集片库');
+  }
+  function localStatus(state,text){
+    const message=state==='loading'?'正在同步目录，请稍候…':
+      state==='error'?'目录同步失败。可在「我的 › 设置」中重试。':
+      state==='unclassified'?text||'上游尚未提供足够的分类信息。':text||'当前条件没有匹配结果。';
+    const node=empty(message);node.dataset.listState=state;node.setAttribute('role','status');view.appendChild(node);
+    if(state==='error')view.appendChild(markFocusable(button('pill','同步设置',()=>openScreen('settings'),'settings'),
+      'retry','retry|settings'));
+  }
+  function chips(group,rows,chosen,onPick,entry=false){
+    if(!rows.length)return;
+    const strip=el('div','chip-track');
+    strip.dataset.rail=group;strip.setAttribute('role','group');
+    for(const [id,name] of rows){
+      const key=group+'|'+id;
+      const b=button('chip',name,()=>{
+        if(id===chosen)return;
+        onPick(id);
+        render();
+        putFocus(findCard(key))||enterMain();
+      });
+      b.setAttribute('aria-pressed',String(id===chosen));
+      if(entry&&id===chosen)b.dataset.entry='true';
+      strip.appendChild(markFocusable(b,group,key));
+    }
+    view.appendChild(strip);
+    showChoice(strip);
+  }
+  function allEntry(parent,group){
+    const b=button('pill shelf-link','全部片库  ·  '+doc.all.length,()=>openScreen('all'),'film');
+    parent.appendChild(markFocusable(b,group,group+'|all'));
+  }
+  function makeZones(){
+    const names=[['youth','少儿'],['children','儿童'],['animation','动画'],['documentary','纪录片']];
+    chips('zones',names,scene.zone,v=>{scene.zone=v;},true);
+    let key=scene.zone, title=names.find(x=>x[0]===key)[1];
+    if(key==='animation'||key==='documentary'){
+      const kind=key,english=kind==='animation'?'英语动画':'英文纪录片';
+      chips('language',[['all','全部'+title],['en',english]],scene.language[kind],v=>{scene.language[kind]=v;});
+      if(scene.language[kind]==='en'){
+        key=kind==='animation'?'englishAnimation':'englishDocumentary';title=english;
+      }
+    }
+    const selected=doc.sections[key];
+    const lang=key==='englishAnimation'||key==='englishDocumentary';
+    const reason=lang?'题材和原声语言':key==='youth'||key==='children'?'受众年龄分组':'题材';
+    if(selected.entries.length) {
+      if(selected.knownCount<selected.totalCount)view.appendChild(el('p','quiet-note',
+        '只展示已标注'+reason+'的片目，未标注内容不在此列。'));
+      pageRows(view,'zones-'+key,selected.entries,title);
+    }else localStatus(selected.state,selected.state==='unclassified'
+      ?'上游未提供可用于「'+title+'」的'+reason+'标签，暂时无法分类。可先浏览全部片库。'
+      :'当前目录没有符合「'+title+'」的片目。');
+    const go=el('div','actions zone-library');allEntry(go,'zone-library');view.appendChild(go);
+  }
+  function choose(current,choices){
+    return choices.includes(current)?current:choices[0]||'';
+  }
+  function makeCalendar(d) {
+    if(!d.today&&!d.years.length){localStatus(d.state==='ready'?'unclassified':d.state,
+      '片库暂未提供有效的上映日期索引。');return;}
+    const spec=(d.today?[['soon','即将上映']]:[]).concat(d.years.map(y=>[y,y+' 年']));
+    const filter=scene.calendar=choose(scene.calendar,spec.map(x=>x[0]));
+    chips('years',spec,filter,v=>{scene.calendar=v;});
+    const months=M.timeline(d,filter);
+    if(!months.length){localStatus(d.state==='ready'?'empty':d.state,filter==='soon'
+        ?'当前没有晚于今天的上映记录。':'该年度暂无上映记录。');return;}
+    const period=choose(scene.months.get(filter),months.map(x=>x.key));
+    scene.months.set(filter,period);
+    chips('months',months.map(m=>[m.key,(filter==='soon'?m.key.slice(0,4)+' · ':'')+
+      Number(m.key.slice(5))+' 月  /  '+m.entries.length]),period,v=>scene.months.set(filter,v));
+    const month=months.find(m=>m.key===period);
+    const id=filter+'|'+period;
+    const date=choose(scene.days.get(id),month.days.map(d=>d.key));scene.days.set(id,date);
+    chips('days',month.days.map(day=>[day.key,Number(day.key.slice(8))+' 日 · '+day.entries.length]),date,
+      v=>scene.days.set(id,v));
+    const day=month.days.find(d=>d.key===date);
+    pageRows(view,'day-'+date,day.entries,date+' 上映');
+  }
+  function makeDiscovery(){
+    const d=doc.discovery;
+    chips('discovery',[['calendar','上映表'],['ranking','排行榜'],['topics','专题']],
+      scene.dive,v=>{scene.dive=v;});
+    if(d.state==='loading'||d.state==='error'){localStatus(d.state);return;}
+    if(scene.dive==='calendar'){makeCalendar(d);return;}
+    const type=scene.dive,groups=d[type];
+    if(!groups.length){localStatus(d.state==='ready'?'empty':d.state,
+        type==='ranking'?'暂无可用的榜单。':'暂无已编排的专题。');return;}
+    const selected=scene[type]=choose(scene[type],groups.map(g=>g.id));
+    chips(type,groups.map(g=>[g.id,g.title]),selected,v=>{scene[type]=v;});
+    const group=groups.find(g=>g.id===selected);
+    pageRows(view,type+'-'+group.id,group.entries,group.title,24,type==='ranking');
+  }
+  function makeAggregate(){
+    chips('aggregate',[['discovery','发现'],['live','直播']],scene.aggregate,v=>{scene.aggregate=v;},true);
+    if(scene.aggregate==='live'){
+      view.appendChild(el('p','quiet-note','频道清单与播放授权分开。官网页面不是直连视频。'));
+      makeGrid('live');return;
+    }
+    makeDiscovery();
+  }
+  function makeMine(){
+    const cards=el('div','mine-menu');
+    const choices=[
+      ['favorites','我的收藏','favorite',lib.favorites.length+' 部'],
+      ['history','观看历史','history',lib.history.length+' 条记录'],
+      ['settings','设置','settings','目录、播放与版本']
+    ];
+    if(data.some(x=>x.test))choices.push(['samples','本地样片','play','仅供开发验证']);
+    for(const [id,title,ico,caption] of choices){
+      const b=button('mine-button',title,()=>openScreen(id),ico);
+      b.appendChild(el('small',null,caption));
+      if(id==='favorites')b.dataset.entry='true';
+      cards.appendChild(markFocusable(b,'mine','mine|'+id));
+    }
+    view.appendChild(cards);
+    const recent=withProgress(library.listContinue());
+    if(recent.length)view.appendChild(row('mine-recent','继续观看',recent.slice(0,12)));
   }
   function settingsChanged(){
     if(screen!=='settings'||modal||typing)return;
@@ -533,14 +706,16 @@
   function render(){
     if(heroSizeGuard)heroSizeGuard.disconnect();
     heroSizeGuard=null;paintFeatured=null;
-    const label=screens.find(([k])=>k===screen)[1];
-    for(const [k,b] of navButtons) k===screen ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
+    const label=labels[screen];
+    for(const [k,b] of navButtons) k===parentTab() ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
     view.replaceChildren();
     const noCache=!data.some(d=>!d.test);
     const count=data.filter(d=>!d.test&&d.type!=='live').length;
     const live=data.filter(d=>d.type==='live').length;
     const state=doc.refreshing?'正在同步目录':noCache?'尚未同步正式片库':'点播 '+count+' 部　/　直播 '+live+' 台';
-    append(view,append(el('header','topline'),el('strong',null,'LITEFLIX TV · '+label),el('span',null,state)));
+    const top=append(el('header','topline'),el('strong',null,'LITEFLIX TV · '+label),el('span','sync-state',state));
+    if(screen!=='search')top.appendChild(markFocusable(button('global-search','搜索',globalSearch,'search'),'toolbar','toolbar|search'));
+    view.appendChild(top);
     if(screen==='home'){
       if(featured.length)view.appendChild(makeHero());
       const rows=[];
@@ -570,7 +745,13 @@
     const title=append(el('div','pagehead'),el('h1',null,label));
     if(hints[screen])title.appendChild(el('p',null,hints[screen]));
     view.appendChild(title);
-    if(screen==='search')view.appendChild(makeSearch());
+    const cache=doc.counts[screen==='aggregate'&&scene.aggregate==='live'?'live':'catalog']||{};
+    if(cache.lastSuccessMs&&(cache.stale||cache.error)&&!['settings','mine','samples'].includes(screen))
+      view.appendChild(el('p','quiet-note','当前显示上次成功同步的目录，最新数据尚未确认。'));
+    if(screen==='zones')makeZones();
+    else if(screen==='aggregate')makeAggregate();
+    else if(screen==='mine')makeMine();
+    else if(screen==='search')view.appendChild(makeSearch());
     else if(screen==='settings')makeSettings();
     else if(screen==='samples')view.appendChild(row('debug','本地验证',data.filter(d=>d.test)));
     else if(screen==='favorites'){
@@ -696,17 +877,21 @@
       const destination=candidates(next);
       const column=Math.max(0,candidates(group).indexOf(active));
       const remembered=findCard(rowMemory.get(screen+'|'+next));
+      const selected=destination.find(b=>b.getAttribute('aria-pressed')==='true');
+      if(selected){putFocus(selected);return true;}
       putFocus(group==='hero'&&remembered ? remembered : destination[Math.min(column,destination.length-1)]);
     }
     return true;
   }
   function key(action) {
     if (['left','right','up','down'].includes(action)) return arrow(action);
+    if(action==='search')return globalSearch();
     if (action==='back') {
       if(typing)return closeKeyboard(false);
       if (modal) return closeDetail();
+      if (branchStack.length&&area==='main') return returnToParent();
       if (area==='main') return navFocus();
-      if (screen!=='home') { rememberScroll(); screen='home'; render(); restoreScroll(); return navFocus(); }
+      if (screen!=='home') { rememberScroll(); branchStack.length=0;screen='home'; render(); restoreScroll(); return navFocus(); }
       return false; // let the host handle Back at the root.
     }
     if(action==='activate'&&document.activeElement.id==='query'){openKeyboard(document.activeElement);return true;}
@@ -715,10 +900,10 @@
     }
     return false;
   }
-  const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'activate',Escape:'back',BrowserBack:'back',MediaPlayPause:'media'};
+  const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'activate',Escape:'back',BrowserBack:'back',MediaPlayPause:'media',BrowserSearch:'search',Search:'search'};
   document.addEventListener('keydown',(event)=>{
     const action=keys[event.key]; if(!action)return;
-    if (event.repeat && (action==='activate'||action==='media')) {event.preventDefault();return;}
+    if (event.repeat && (action==='activate'||action==='media'||action==='search')) {event.preventDefault();return;}
     if (event.target.id==='query' && ['left','right','activate'].includes(action))return;
     if (key(action))event.preventDefault();
   });
@@ -729,7 +914,7 @@
     const oldArea=area, oldNav=navKey;
     rememberScroll();
     restoring=prior||'';load();render();restoreScroll();restoring='';
-    if(oldArea==='nav'){putFocus(navButtons.get(oldNav)||navButtons.get(screen),false);return;}
+    if(oldArea==='nav'){putFocus(navButtons.get(oldNav)||navButtons.get(parentTab())||navButtons.get('home'),false);return;}
     if(!putFocus(findCard(prior),true))enterMain()||navFocus();
   }
   function returned(){
@@ -747,16 +932,9 @@
     }else update();
   }
   load();
-  if(data.some(x=>x.test)){
-    screens.push(['samples','本地样片','play']);
-    const b=button(null,'本地样片',()=>openScreen('samples'),'play');
-    b.dataset.area='nav';b.dataset.screen='samples';
-    b.addEventListener('focus',()=>{area='nav';navKey='samples';});
-    navButtons.set('samples',b); nav.appendChild(b);
-  }
   render();enterMain()||navFocus();
   window.LiteFlixTVHome={key,changed:update,returned,settingsChanged,artworkEligible,
-    diagnostics:()=>({screen,area,opened:modal&&modal.id,group:document.activeElement.dataset.focusGroup||null,
+    diagnostics:()=>({screen,area,root:parentTab(),zone:scene.zone,dive:scene.dive,aggregate:scene.aggregate,opened:modal&&modal.id,group:document.activeElement.dataset.focusGroup||null,
       active:document.activeElement.dataset.focusKey||document.activeElement.id,featuredIndex,
       featureId:featured[featuredIndex]&&featured[featuredIndex].id,query,revision:doc.revision,
       count:data.length,scroll:view.scrollTop,library:{favorites:lib.favorites.length,history:lib.history.length}})};
