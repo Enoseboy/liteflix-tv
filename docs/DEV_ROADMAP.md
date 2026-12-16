@@ -18,6 +18,7 @@
 - UI：原生 Android TV 界面。推荐 Jetpack Compose for TV，或 AndroidX Leanback/RecyclerView 自绘焦点模型；**主界面和列表不允许用 WebView 加载手机页面**。
 - 播放器：AndroidX Media3 ExoPlayer（HLS、SRT/WebVTT 字幕、音轨/清晰度、线路切换）。
 - 网络/数据：OkHttp + kotlinx.serialization（或等价原生库），读取手机仓库的 `catalog.json` / `sources.json` / `live.json` 并做本地磁盘缓存；采集站 API 原生请求，不存在 CORS 问题。
+- 源站管理直接接入手机版现有“找源 → 测源 → 养源保活”工作流（`.github/workflows/probe-lists.yml`），只消费其产出的 `sources.json` / `live.json`，不复制 CI 脚本、不读 `candidates.json` / `nurture.json`；详细合约见 [SOURCE_PIPELINE_INTEGRATION.md](SOURCE_PIPELINE_INTEGRATION.md)。
 - 图片：Coil（或自建内存+磁盘缓存），按实际显示尺寸请求合适分辨率；缓存和降级占位必须可测。
 - 包名：`app.liteflix.tv`；应用名：`LiteFlix TV`；独立签名配置通过环境变量/CI Secrets 注入，绝不提交 keystore。
 - 不新增权限；默认 `usesCleartextTraffic=false`；不加入任何网络类型判断或仅 Wi-Fi 限制。
@@ -69,14 +70,16 @@ v0.1.0/
 
 **验收**：空壳 App 在 Android TV 模拟器从 Leanback 桌面启动，显示深色首页骨架和左侧导航；手机仓库未被改动。
 
-### M2：数据层
+### M2：数据层与接入找源/测源/保活流水线
 
 - 解析 `catalog.json` 紧凑元组（类型、TMDB id、标题、日期、海报、评分、简介、横图/剧照、地区、季集）和 `rails`/`rankings`/`calendar`；兼容字段缺失和版本刷新。
-- 读取并缓存 `sources.json`（站点 id/name/api/on）与 `live.json`（channels: name/group/url/page）；网络失败展示缓存并允许手动/自动重试。
+- **接入手机版共享源清单**：读取手机仓库 `.github/workflows/probe-lists.yml` 每日找源/测源/保活产出的 `sources.json`（站点 id/name/api/on、fail、checked）与 `live.json`（channels: name/group/url/page、fail、checked）；不复制手机仓库的 `discover_sources.py` / `probe_sources.py` / `probe_live.py` / `nurture.py`，不读 `candidates.json` / `nurture.json`，不修改手机仓库数据。
+- 启动/后台恢复/设置页手动刷新时按 30 分钟 TTL 拉取（原始 raw 地址 + `gh-proxy` / `ghproxy` 镜像回退），先读本地缓存，完整校验后原子替换；坏数据/断网保留上次成功缓存与内存清单，刷新不打断当前播放。
+- `sources.json` 只采用 `on !== false`、HTTPS、合法 id 的站点，保留顺序最多 12 个；`fail` 作为连续失败计数/降权提示，不直接禁用。`live.json` 支持直连 `url` 和内嵌 WebView 的 `page` 频道；频道列表按 group 展示且不重复。
 - 采集站搜索/详情/播放地址解析：`?ac=detail&wd=`、`$$$`、`#`、`$`、`vod_play_url`，并发多站合并去重；请求只带必要 UA/头，不打印带 token URL。
-- 单元测试使用本地夹具：紧凑元组解析、空/坏数据、多站去重、播放地址拆线路、直播官网/直链区分、缓存回退。
+- 单元测试使用本地夹具：紧凑元组解析、空/坏数据、多站去重、播放地址拆线路、直播官网/直链区分、缓存回退；并覆盖流水线契约：新增站/`on:false`/`fail>0`、直播 `url`/`page`、坏 JSON 不清空缓存、刷新不影响播放。
 
-**验收**：用真实 `catalog.json`/`sources.json`/`live.json` 快照能解析出完整片库和频道；无网络时可用上次缓存展示。
+**验收**：用真实 `catalog.json`/`sources.json`/`live.json` 快照能解析出完整片库和频道；可用最新 `sources.json`/`live.json` 热更新而无需发 TV 新版；无网络时可用上次缓存展示；设置页显示 `checked` 与手动刷新。`docs/qa/v0.1.0.md` 必须记录接入手机版找源测源保活流水线的测试结果与未测项。
 
 ### M3：首页与焦点系统（核心）
 
@@ -107,7 +110,7 @@ v0.1.0/
 - 播放器：Media3 ExoPlayer 原生播放 HLS；实现 [UI_SPEC.md](UI_SPEC.md) 第 7 节键位（隐藏控制层时确定切换播放暂停、左右 seek、下键呼出控制条；控制层显示时左右走按钮，返回逐层关闭）；选集、换线路（保留进度规则）、字幕/样式、画面比例、倍速、下一集；播放进度记忆。
 - 断网/源站失败不退出播放器：自动换源、等待/重试、网络恢复后续播；不做网络类型限制；不关闭播放器。
 - 直播页：分组频道列表、播放、切台、官网 `page` 频道用应用内全屏 WebView 打开并支持 Back 退出；记录官网页面遥控适配限制。
-- 设置/我的：版本号、检查更新（读取本仓库 `main` 的 `latest.json`）、清缓存、字幕/播放偏好；全部遥控器可达。
+- 设置/我的：版本号、检查更新（读取本仓库 `main` 的 `latest.json`）、片源与直播刷新（显示 `sources.json`/`live.json` 的 `checked` 时间、启用数量、手动刷新）、清缓存、字幕/播放偏好；全部遥控器可达。
 
 **验收**：模拟器/真机纯遥控器完成：点播起播/暂停/快退快进/换线/选集/字幕/比例/退出；直播播放/切台/退出；检查更新与设置操作；断网模拟不退出、恢复能试播。
 

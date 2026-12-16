@@ -25,9 +25,12 @@ TV 客户端读取手机仓库根目录的静态数据（只读）：
 
 字段结构见手机仓库 `docs/AGENTS.md` 第 5 节。TV 客户端会本地缓存，离线时先展示缓存。
 
+**找源 / 测源 / 保活**：TV 端直接接入手机仓库 `.github/workflows/probe-lists.yml` 的每日流水线产出（`sources.json`、`live.json`），不再单独做一套找源测源脚本。流水线负责发现候选、严格测活、失败源进养源池轮换重测；TV 启动/恢复/手动刷新时热更新同一份 JSON，离线保留上次成功缓存，刷新不打断当前播放。详细合约见 [手机版找源测源保活工作流接入规范](docs/SOURCE_PIPELINE_INTEGRATION.md)。
+
 ## 文档
 
 - [UI 与交互规范](docs/UI_SPEC.md)
+- [手机版找源测源保活工作流接入规范](docs/SOURCE_PIPELINE_INTEGRATION.md)
 - [高分电视项目参考笔记](docs/REFERENCE_NOTES.md)
 - [v0.1.0 开发路线与验收](docs/DEV_ROADMAP.md)
 - [Owner 待办](docs/OWNER_ACTIONS.md)
