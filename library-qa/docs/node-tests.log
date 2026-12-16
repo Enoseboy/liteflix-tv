@@ -1,0 +1,28 @@
+✔ 48 original metadata items, no repeated ids, and records immutable (1.069153ms)
+✔ search matches Chinese title and seeded transliteration (1.227953ms)
+✔ offline adapter forbids external fields, duplicates, and alternate source (0.650158ms)
+✔ 收藏持久化并按最近操作排列，详情可查询当前收藏状态 (5.006884ms)
+✔ 真实确认、有限媒体时长、稳定集标识是写入前置条件 (0.649881ms)
+✔ 只存允许的字段，不写播放 URL、密钥、cookie、广告标识 (0.546931ms)
+✔ 同一集按稳定键覆盖，不同集保留，继续观看按剧取最新一集 (1.449976ms)
+✔ 完播保留历史，不从列表复活旧集；显式从头重看可重新出现 (0.562395ms)
+✔ 不把很早的 ended 信号或手动拖近尾部当完播写入 (0.343943ms)
+✔ 删除单集、删除剧组和清空历史都不改收藏与原来的独立数据键 (0.503786ms)
+✔ 本地脏 JSON、旧 schema、新 schema、混杂条目原字节保留且可临时工作 (0.560688ms)
+✔ localStorage 读取异常和 quota 异常可降级；后续可用不同记录时再写盘 (0.528168ms)
+✔ 不盲写其它实例刚保存的数据；上限到达不删旧记录 (0.477879ms)
+✔ 搜索命中标题、中文别名、数字和全角，并把精确标题排在别名之前 (2.664279ms)
+✔ 同分排序不依赖片库排列，历史和搜索的焦点由稳定键定位 (0.621277ms)
+✔ 调用方获得副本；修改返回对象不污染保存的数据 (0.271555ms)
+✔ replacing a catalog revision, title and ordering never reassigns stored episode rows (0.340851ms)
+✔ paused, seeking and initial decoded frame do not write bookmark (1.132362ms)
+✔ nonlinear discontinuity and duplicate frames do not write bookmark (0.225939ms)
+✔ jump clamped to duration bounds and invalid actual timeline rejected (0.551565ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 200.567007

@@ -1,0 +1,6 @@
+{"test": "remote_chinese_search_back", "term": "岛屿", "focus": "results|island", "mainScroll": 0, "railScroll": 0}
+{"test": "favorites_persisted_no_unconfirmed_history", "items": {"mode": "persistent", "favorites": 1, "history": 0, "continues": 0}}
+{"test": "real_mp4_history_and_paused_seek", "stored": 1.25, "unplayedJump": 11.25094, "retained": 1.25}
+{"test": "remote_alias_search_preserves_nonzero_scroll", "term": "fixture", "results": 32, "focus": "results|movies-qa-4", "railScroll": 1180}
+{"test": "series_grouped_reload_and_single_history_removal", "retainedEpisode": "s1:e1", "removed": "s1:e2", "favoritesKept": 1, "historyKept": 2, "externalRequests": 0}
+{"test": "packed_assets", "apkSha": "68bbc2fd0af2515d970abe00a460cb1a39ea0e4fb1704502ed5ed2e556eac04a", "htmlSha": "e9e49b5176b3eda38140ac6b59c7f63693b8618608c24d98472d7cc3fd684210", "nativeStorage": "Browser checked localStorage fallback. Native bridge compiled, not Android runtime tested."}
