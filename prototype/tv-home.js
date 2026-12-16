@@ -1,0 +1,366 @@
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, name, label) => {
+    const node = document.createElement(tag);
+    if (name) node.className = name;
+    if (label != null) node.textContent = label;
+    return node;
+  };
+  const append = (p, ...children) => { for (const c of children) p.appendChild(c); return p; };
+  const icons = $('icons').content;
+  const icon = (name) => {
+    const i = icons.querySelector('[data-icon="' + name + '"]').cloneNode(true);
+    i.setAttribute('aria-hidden','true'); return i;
+  };
+  const screens = [
+    ['home','首页','home'],['movies','电影','film'],['series','剧集','series'],['live','直播','live'],['search','搜索','search']
+  ];
+  const styles = [
+    ['#273449','#4f7777'],['#2b3552','#674775'],['#3d3748','#93644a'],['#142f46','#337887'],
+    ['#403443','#805159'],['#212e58','#4e6897'],['#323d32','#617351'],['#4d3437','#8b4f48']
+  ];
+  // Synthetic title data and original CSS artwork only. No real assets or sources bundled.
+  const data = [
+    ['letters','星际来信','科幻 · 冒险','2026',0,62,'movies'],
+    ['island','岛屿书店','剧情 · 治愈','2026',1,31,'series'],
+    ['snow','雪线以南','纪录 · 自然','2025',2,74,'movies'],
+    ['river','无声的河','剧情 · 悬疑','2026',3,18,'series'],
+    ['yesterday','昨日未寄','剧情 · 生活','2025',4,43,'movies'],
+    ['night','北城夜航','公路 · 剧情','2026',5,8,'movies'],
+    ['forest','山海见闻','纪实 · 山林','2024',6,0,'series'],
+    ['last','最后一站','短片 · 剧情','2026',7,0,'movies'],
+    ['minute','晴雨一刻','纪录 · 人文','2026',0,0,'series'],
+    ['rhythm','半拍之间','访谈 · 音乐','2025',1,0,'series'],
+    ['pier','未眠码头','悬疑 · 剧情','2025',2,0,'movies'],
+    ['dawn','春日影像','短片 · 自然','2026',3,0,'movies'],
+    ['yard','小巷图鉴','纪录 · 人文','2026',4,0,'series'],
+    ['light','晨光频道','自然观察 · 示意','频道',5,0,'live'],
+    ['wave','海湾现场','城市生活 · 示意','频道',6,0,'live'],
+    ['sky','行云纪实','人文记录 · 示意','频道',7,0,'live'],
+  ].map(([id,title,genre,date,tone,progress,type])=>({id,title,genre,date,tone,progress,type}));
+  const byId = new Map(data.map(d=>[d.id,d]));
+  const featured = [
+    [0,'一封来自深空的讯号，让她重新选择回家的方向。'],
+    [1,'在风吹得到的海岸，为每一本没人再读的书留一盏灯。'],
+    [2,'随着穿过雪线的脚步，看群山从冬天走向春天。'],
+    [3,'一桩旧事顺水重新出现，一座河城改了口风。'],
+    [4,'抽屉深处有封没寄出的信，也有她不曾说完的话。'],
+    [5,'当北城沉睡，几条陌生的路在凌晨汇成一次相逢。'],
+    [6,'翻越山脊，趁太阳落海之前记录潮水里的声响。'],
+    [7,'末班车站在雾中等着两个人，也等着一句告别。'],
+  ].map(([i,description])=>({...data[i],description,hero:null}));
+  const all = (r) => r.map(i=>byId.get(i));
+  const specs = {
+    home: [
+      ['continue','继续观看',all(['letters','island','snow','river','yesterday','night'])],
+      ['picks','精选电影',all(['night','last','yesterday','pier','dawn','letters','snow'])],
+      ['series','最近加入',all(['minute','island','rhythm','yard','river','forest'])]
+    ],
+    movies: [['movies','全部电影',data.filter(x=>x.type==='movies')]],
+    series: [['series','全部剧集',data.filter(x=>x.type==='series')]],
+    live: [['channels','频道预览',data.filter(x=>x.type==='live')]]
+  };
+  const nav = $('nav'), view = $('view'), shell = $('shell'), detail = $('detail'), dialog = $('dialog-card');
+  const navButtons = new Map(), memory = new Map(), rowMemory = new Map(), scrollMemory = new Map();
+  const railScroll = new Map();
+  let screen = 'home', navKey = 'home', modal = null, savedFocus = null, area = 'nav';
+  let query = '', heroToken = 0, heroSizeGuard = null, featuredIndex = 0, paintFeatured = null;
+  function button(cls,label,action,ico) {
+    const b=el('button',cls); b.type='button';
+    if(ico) b.appendChild(icon(ico));
+    b.appendChild(el('span',null,label)); b.addEventListener('click',action);
+    return b;
+  }
+  for (const [id,label,i] of screens) {
+    const b=button(null,label,()=>openScreen(id),i);
+    b.dataset.area='nav'; b.dataset.screen=id;
+    b.addEventListener('focus',()=>{area='nav';navKey=id;});
+    navButtons.set(id,b);nav.appendChild(b);
+  }
+  function candidates(group) { return [...view.querySelectorAll('[data-focus-group="'+group+'"]')]; }
+  function groupList() {
+    return [...new Set([...view.querySelectorAll('[data-focus-group]')].map(x=>x.dataset.focusGroup))];
+  }
+  function findCard(key) { return [...view.querySelectorAll('[data-focus-key]')].find(x=>x.dataset.focusKey===key); }
+  function markFocusable(n, group, key) {
+    n.dataset.focusGroup=group;
+    n.dataset.focusKey=key;
+    n.addEventListener('focus',()=>{
+      area='main';
+      memory.set(screen,key);
+      rowMemory.set(screen+'|'+group,key);
+    });
+    return n;
+  }
+  function putFocus(n,scroll=true) {
+    if (!n || n.disabled) return false;
+    n.focus({preventScroll:true});
+    if (scroll && view.contains(n)) n.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    return document.activeElement===n;
+  }
+  function navFocus() { return putFocus(navButtons.get(screen),false); }
+  function enterMain() {
+    return putFocus(findCard(memory.get(screen)) || view.querySelector('[data-entry]') || view.querySelector('[data-focus-group]'));
+  }
+  function rememberScroll() {
+    scrollMemory.set(screen,view.scrollTop);
+    for(const rail of view.querySelectorAll('[data-rail]')) railScroll.set(screen+'|'+rail.dataset.rail,rail.scrollLeft);
+  }
+  function restoreScroll() {
+    view.scrollTop=scrollMemory.get(screen)||0;
+    for(const rail of view.querySelectorAll('[data-rail]')) rail.scrollLeft=railScroll.get(screen+'|'+rail.dataset.rail)||0;
+  }
+  function openScreen(id) {
+    if (!navButtons.has(id)) return false;
+    if (id!==screen) {
+      rememberScroll();
+      screen=id; render(); restoreScroll();
+    }
+    return enterMain() || navFocus();
+  }
+  function smallCard(d,group,progress) {
+    const b=el('button','card');
+    b.type='button';
+    b.setAttribute('aria-label',d.title+'，'+d.genre+(progress&&d.progress?'，已看'+d.progress+'%':''));
+    const a=el('div','card-image');
+    const [c1,c2]=styles[d.tone];
+    a.style.setProperty('--c1',c1); a.style.setProperty('--c2',c2);
+    append(a,el('small',null,d.type==='live'?'LIVE':'LITEFLIX / ORIGINAL'),el('span',null,d.title.slice(0,2)));
+    if (progress&&d.progress) {
+      const bar=el('span','progress'), level=el('i');
+      level.style.width=d.progress+'%';append(a,append(bar,level));
+    }
+    append(b,a,append(el('span','card-info'),el('b',null,d.title),el('small',null,d.date+' · '+d.genre)));
+    markFocusable(b,group,group+'|'+d.id);
+    b.addEventListener('click',()=>openDetail(d));
+    return b;
+  }
+  function row(id,title,list) {
+    const section=el('section','section');
+    const group=el('div','rail');group.dataset.rail=id;
+    append(section,append(el('header','row-title'),el('h2',null,title),el('span',null,list.length+' 项示例')),group);
+    for (const d of list) group.appendChild(smallCard(d,id,id==='continue'));
+    return section;
+  }
+  function localArtwork(descriptor) {
+    return Boolean(descriptor && descriptor.permission==='documented' &&
+      typeof descriptor.src==='string' && /^art\/[A-Za-z0-9_-]+\.(jpe?g|png|webp|avif)$/i.test(descriptor.src));
+  }
+  function artworkEligible(descriptor, naturalW, naturalH, cssW, cssH, dpr) {
+    return Boolean(localArtwork(descriptor) && [naturalW,naturalH,cssW,cssH,dpr].every(n=>Number.isFinite(n)&&n>0) &&
+      naturalW/naturalH>=1.6 && naturalW>=Math.ceil(cssW*dpr) && naturalH>=Math.ceil(cssH*dpr));
+  }
+  function heroImage(target,descriptor,poster) {
+    const token=++heroToken; target.dataset.artMode='typographic';
+    if (!localArtwork(descriptor)) return;
+    const img=new Image();img.className='hero-art';img.alt='';
+    img.decoding='async';
+    img.addEventListener('load',()=>{
+      if (token!==heroToken || !target.isConnected) return;
+      const verifySize=()=>{
+        if (token!==heroToken || !target.isConnected) return;
+        const {width,height}=target.getBoundingClientRect();
+        const ok=artworkEligible(descriptor,img.naturalWidth,img.naturalHeight,width,height,window.devicePixelRatio||1);
+        if (ok && !img.isConnected) target.prepend(img);
+        if (!ok && img.isConnected) img.remove();
+        poster.hidden=ok;
+        target.dataset.artMode=ok?'licensed-native-size':'typographic';
+      };
+      verifySize();
+      if (window.ResizeObserver) {
+        heroSizeGuard?.disconnect();
+        heroSizeGuard=new ResizeObserver(verifySize);
+        heroSizeGuard.observe(target);
+      }
+    },{once:true});
+    img.src=descriptor.src;
+  }
+  function changeFeatured(delta) {
+    const next=Math.max(0,Math.min(featured.length-1,featuredIndex+delta));
+    if(next===featuredIndex)return false;
+    featuredIndex=next;
+    if(paintFeatured)paintFeatured();
+    return true;
+  }
+  function makeHero() {
+    const box=el('section','hero');
+    box.setAttribute('aria-label','手动浏览精选片目');
+    const kicker=el('p','kicker','本周精选  /  FEATURED');
+    const title=el('h1'), meta=el('p','meta'), desc=el('p','desc');
+    const start=button('pill primary','影片详情',()=>openDetail(featured[featuredIndex]),'play');
+    start.dataset.entry='true';
+    markFocusable(start,'hero','hero|play');
+    const hint=el('p','hero-gesture-hint','遥控器左右键或触屏滑动');
+    const copy=append(el('div','hero-copy'),kicker,title,meta,desc,append(el('div','actions'),start),hint);
+    const posterTitle=el('b');
+    const poster=append(el('div','stage-poster'),el('small',null,'LITEFLIX ORIGINAL'),posterTitle);
+    poster.setAttribute('aria-hidden','true');
+    function arrowButton(delta) {
+      const b=el('button',delta>0?'forward':null);
+      b.type='button'; b.tabIndex=-1;
+      b.setAttribute('aria-label',delta>0?'下一张精选':'上一张精选');
+      b.appendChild(icon('back'));
+      b.addEventListener('mousedown',(e)=>e.preventDefault());
+      b.addEventListener('click',()=>changeFeatured(delta));
+      return b;
+    }
+    const prev=arrowButton(-1), next=arrowButton(1);
+    const counter=el('output'); counter.id='slide-count';
+    counter.setAttribute('aria-live','polite');
+    counter.setAttribute('aria-atomic','true');
+    const control=append(el('div','hero-pagination'),prev,counter,next);
+    append(box,copy,poster,control);
+    paintFeatured=()=>{
+      if (box.isConnected===false && box.parentNode) return;
+      const d=featured[featuredIndex];
+      title.textContent=d.title;
+      meta.textContent=d.date+'　·　'+d.genre+'　·　原创示意';
+      desc.textContent=d.description;
+      posterTitle.textContent=d.title;
+      start.querySelector('span').textContent=d.progress?'继续观看':'影片详情';
+      counter.textContent=String(featuredIndex+1).padStart(2,'0')+'/'+String(featured.length).padStart(2,'0');
+      prev.disabled=featuredIndex===0;next.disabled=featuredIndex===featured.length-1;
+      const [c1,c2]=styles[d.tone];
+      box.style.setProperty('--stage-glow',c2);
+      box.style.setProperty('--stage-mid',c1);
+      poster.style.setProperty('--poster-color',c2);
+      heroSizeGuard?.disconnect(); heroSizeGuard=null;
+      box.querySelector('.hero-art')?.remove();
+      box.dataset.artMode='typographic';
+      poster.hidden=false;
+      const current=featuredIndex;
+      requestAnimationFrame(()=>{if(box.isConnected&&current===featuredIndex)heroImage(box,d.hero,poster);});
+    };
+    paintFeatured();
+    let touch=null, ignoreClickBefore=0;
+    box.addEventListener('pointerdown',(e)=>{
+      if(e.pointerType!=='touch'||!e.isPrimary)return;
+      touch={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now()};
+    });
+    box.addEventListener('pointercancel',(e)=>{if(touch?.id===e.pointerId)touch=null;});
+    box.addEventListener('pointerup',(e)=>{
+      if(!touch||touch.id!==e.pointerId)return;
+      const {x,y,at}=touch;touch=null;
+      const dx=e.clientX-x,dy=e.clientY-y;
+      if(performance.now()-at>1500 || Math.abs(dx)<42 || Math.abs(dx)<Math.abs(dy)*1.4)return;
+      ignoreClickBefore=performance.now()+400;
+      changeFeatured(dx<0?1:-1);
+    });
+    box.addEventListener('click',(e)=>{
+      if(performance.now()<ignoreClickBefore && e.detail>0){e.preventDefault();e.stopImmediatePropagation();}
+    },true);
+    return box;
+  }
+  function makeSearch() {
+    const form=el('form','query-row');
+    const input=el('input');input.id='query';input.type='search';input.placeholder='搜索演示片名';input.value=query;
+    input.setAttribute('aria-label','搜索演示片名');
+    markFocusable(input,'query','query|text');input.dataset.entry='true';
+    const output=el('div');output.id='search-results';
+    function results() {
+      const list=query ? data.filter(d=>d.title.includes(query)) : data.slice(0,5);
+      output.replaceChildren();
+      if (list.length) output.appendChild(row('results',query?'搜索结果':'热门示例',list));
+      else output.appendChild(el('p',null,'没有匹配的示例。试试「星际」或「岛屿」。'));
+    }
+    input.addEventListener('input',()=>{query=input.value.trim();results();});
+    form.addEventListener('submit',(e)=>{e.preventDefault();putFocus(candidates('results')[0]||input);});
+    append(form,input,output);
+    results(); return form;
+  }
+  function render() {
+    heroSizeGuard?.disconnect(); heroSizeGuard=null;paintFeatured=null;
+    const label=screens.find(([k])=>k===screen)[1];
+    for(const [k,b] of navButtons) k===screen ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
+    view.replaceChildren();
+    append(view,append(el('header','topline'),el('strong',null,'LITEFLIX TV · '+label),
+      el('span',null,'离线原型 · '+data.length+' 条占位资源')));
+    if(screen==='home') view.appendChild(makeHero());
+    else append(view,append(el('div','pagehead'),el('h1',null,label),
+      el('p',null,screen==='search'?'使用键盘输入，或向下浏览示例。':'展示电视浏览布局；不代表线上片库或频道数量。')));
+    if (screen==='search') view.appendChild(makeSearch());
+    else for(const [id,title,list] of specs[screen]) view.appendChild(row(id,title,list));
+  }
+  function openDetail(d) {
+    savedFocus={key:document.activeElement?.dataset.focusKey,scroll:view.scrollTop};
+    modal=d; detail.hidden=false;shell.inert=true;
+    dialog.replaceChildren();
+    const notice=el('p',null,'');notice.setAttribute('role','status');
+    const play=button('pill primary',d.progress?'继续观看':'立即播放',()=>{
+      notice.textContent='本原型无片源，不会发起播放或网络请求。';
+    },'play');
+    play.id='detail-play';
+    const back=button('pill','返回栏目',closeDetail,'back');back.id='detail-back';
+    append(dialog,el('p','kicker','LITEFLIX TV / 影片详情'),el('h2',null,d.title),
+      el('p','meta',d.date+' · '+d.genre),el('p',null,'模拟片目，用于检查从电视主页进入详情、返回恢复的遥控动线。'),
+      append(el('div','actions'),play,back),notice);
+    putFocus(play,false);
+  }
+  function closeDetail() {
+    if (!modal) return false;
+    modal=null; detail.hidden=true; shell.inert=false; dialog.replaceChildren();
+    view.scrollTop=savedFocus?.scroll || 0;
+    if (!putFocus(findCard(savedFocus?.key),false)) enterMain();
+    savedFocus=null; return true;
+  }
+  function arrow(direction) {
+    if (modal) {
+      const from=document.activeElement;
+      const buttons=[...dialog.querySelectorAll('button')];
+      const dst=window.LiteFlixTVNav.findNext(from.getBoundingClientRect(),
+        buttons.filter(x=>x!==from).map(el=>({el,rect:el.getBoundingClientRect()})),direction);
+      if (dst) putFocus(dst.el,false); return true;
+    }
+    if (area==='nav') {
+      const i=screens.findIndex(([id])=>id===navKey);
+      if(direction==='right') openScreen(navKey);
+      if(direction==='up'&&i>0)putFocus(navButtons.get(screens[i-1][0]),false);
+      if(direction==='down'&&i<screens.length-1)putFocus(navButtons.get(screens[i+1][0]),false);
+      return true;
+    }
+    const active=document.activeElement, group=active.dataset.focusGroup;
+    if (!group) return enterMain();
+    if (direction==='left'||direction==='right') {
+      if(group==='hero') {changeFeatured(direction==='left'?-1:1);return true;}
+      const items=candidates(group), i=items.indexOf(active);
+      if(direction==='left'&&i===0)return navFocus();
+      const j=i+(direction==='left'?-1:1);
+      if (items[j]) putFocus(items[j]);
+      return true;
+    }
+    const groups=groupList(), i=groups.indexOf(group), j=i+(direction==='up'?-1:1), next=groups[j];
+    if (next) {
+      const remembered=findCard(rowMemory.get(screen+'|'+next));
+      putFocus(remembered || candidates(next)[0]);
+    }
+    return true;
+  }
+  function key(action) {
+    if (['left','right','up','down'].includes(action)) return arrow(action);
+    if (action==='back') {
+      if (modal) return closeDetail();
+      if (area==='main') return navFocus();
+      if (screen!=='home') { rememberScroll(); screen='home'; render(); restoreScroll(); return navFocus(); }
+      return false; // let the host handle Back at the root.
+    }
+    if(action==='activate' && document.activeElement.tagName==='BUTTON') {
+      document.activeElement.click();return true;
+    }
+    return false;
+  }
+  const keys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',Enter:'activate',Escape:'back',BrowserBack:'back'};
+  document.addEventListener('keydown',(event)=>{
+    const action=keys[event.key]; if(!action)return;
+    if (event.repeat && action==='activate') {event.preventDefault();return;}
+    if (event.target.id==='query' && ['left','right','activate'].includes(action))return;
+    if (key(action))event.preventDefault();
+  });
+  render();enterMain();
+  window.LiteFlixTVHome={key,artworkEligible,diagnostics:()=>({
+    screen,area,opened:modal?.id||null,item:document.activeElement?.dataset.focusKey||document.activeElement?.id,
+    group:document.activeElement?.dataset.focusGroup||null,hero:document.querySelector('.hero')?.dataset.artMode,
+    featuredIndex, featuredTotal:featured.length, featureId:featured[featuredIndex].id,
+    width:view.scrollWidth,viewport:view.clientWidth,vertical:view.scrollTop
+  })};
+})();

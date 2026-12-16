@@ -1,0 +1,59 @@
+{
+  "1280x720": {
+    "uniqueTitles": [
+      "星际来信",
+      "岛屿书店",
+      "雪线以南",
+      "无声的河",
+      "昨日未寄",
+      "北城夜航",
+      "山海见闻",
+      "最后一站"
+    ],
+    "remoteNavigation": "pass",
+    "chromiumTouchSwipes": "pass",
+    "verticalSwipeNoSwitch": "pass",
+    "boundaries": "pass",
+    "focusAndSlideRestore": "pass",
+    "noAutoSlideObservedSec": null,
+    "remoteRequests": []
+  },
+  "1920x1080": {
+    "uniqueTitles": [
+      "星际来信",
+      "岛屿书店",
+      "雪线以南",
+      "无声的河",
+      "昨日未寄",
+      "北城夜航",
+      "山海见闻",
+      "最后一站"
+    ],
+    "remoteNavigation": "pass",
+    "chromiumTouchSwipes": "pass",
+    "verticalSwipeNoSwitch": "pass",
+    "boundaries": "pass",
+    "focusAndSlideRestore": "pass",
+    "noAutoSlideObservedSec": null,
+    "remoteRequests": []
+  },
+  "3840x2160": {
+    "uniqueTitles": [
+      "星际来信",
+      "岛屿书店",
+      "雪线以南",
+      "无声的河",
+      "昨日未寄",
+      "北城夜航",
+      "山海见闻",
+      "最后一站"
+    ],
+    "remoteNavigation": "pass",
+    "chromiumTouchSwipes": "pass",
+    "verticalSwipeNoSwitch": "pass",
+    "boundaries": "pass",
+    "focusAndSlideRestore": "pass",
+    "noAutoSlideObservedSec": 5,
+    "remoteRequests": []
+  }
+}
