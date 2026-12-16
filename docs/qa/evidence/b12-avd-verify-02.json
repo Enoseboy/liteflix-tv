@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "scope": {
+    "device": "AOSP TV on x86 / API 30 / 1920x1080",
+    "cpu": "TCG software emulation (no KVM)",
+    "dayUtc": "2026-12-16",
+    "source": "debug packaged synthetic media only",
+    "externalPageLoaded": false,
+    "realChannelTested": false,
+    "hardwareTvTested": false,
+    "diagnosticTimeout": false,
+    "physicalRemoteTested": false,
+    "appPackage": "app.liteflix.tv.debug",
+    "startupLineBudgetMs": 18000,
+    "productionPackage": false,
+    "updatedDeviceSettings": false,
+    "manualSigkillTested": false,
+    "networkFaultTested": false,
+    "homeProbe": "Separate app process per read, no playback. Revisions in Unix milliseconds. Event markers filtered to this application. Process labels are ordinal not PIDs.",
+    "appCommit": "d6dbc6327cb8c826efaa9095460176f3d8b6ef3e",
+    "appDataFrom": "b12-avd-recovery-01.json, pair #5; same disposable AVD, newly launched app processes.",
+    "runtimeChange": {
+      "after": "5 default attempts",
+      "secondArtCommandResult": "Success",
+      "artCheck": "x86: [status=verify] [reason=unknown]",
+      "compilerDurationSeconds": 80.499,
+      "compileSuccessSha256": "7fc0023a6402c7bd7abd98bb3e580968de4833eed07d88d1cc8d70819d69c7a0"
+    },
+    "incomplete": "A following switch attempt was interrupted with the cloud session; no terminal output, no pass/fail scored.",
+    "actualProcessStopTested": false
+  },
+  "packages": {
+    "B12": {
+      "sha256": "ee37c7082f5164666e45fae85e4a5442e273e5acca579b26a20909bad0ede004",
+      "testSha256": "d303e6cf4216e0c8a1072b97b56883cb87ac3e424fd2e201849d5b7b922fa1d4"
+    }
+  },
+  "runs": [
+    {
+      "build": "B12",
+      "sequence": 1,
+      "guestProcess": 1,
+      "startUtc": "18:37:39.562",
+      "runtime": "x86 verify (manual ART pre-verification)",
+      "outcome": "not-proved",
+      "logSha256": "548ccb49326f6f066440b65b01eb2984c2c883cdd95a12fa6b5d8f8b6f4ac94f",
+      "result": {
+        "checkpointMs": 2500,
+        "deliveryLoss": 4,
+        "failure": "no-earned-recovery-motion",
+        "firstMs": -1,
+        "laterMs": -1,
+        "mode": "recovery",
+        "networkChannel": false,
+        "noProgressWhileLost": true,
+        "previousMs": 2500,
+        "restoredWhilePaused": true,
+        "simulatedTransport": true,
+        "waitObserved": true,
+        "wallMs": 83606,
+        "code": 0
+      },
+      "events": [
+        [
+          "18:37:43.591",
+          "recovery +65ms starting prior=2500"
+        ],
+        [
+          "18:37:51.275",
+          "recovery +7746ms entered-player"
+        ],
+        [
+          "18:37:51.847",
+          "player-window-ready graceMs=18000"
+        ],
+        [
+          "18:37:55.792",
+          "prepared line=0 episode=2 setupMs=748"
+        ],
+        [
+          "18:37:59.390",
+          "source-wait line=0 from=2500"
+        ],
+        [
+          "18:38:02.353",
+          "source-retry line=0 from=2500"
+        ],
+        [
+          "18:38:02.568",
+          "prepared line=0 episode=2 setupMs=198"
+        ],
+        [
+          "18:38:20.665",
+          "timeout phase=start line=0 elapsedMs=18112"
+        ],
+        [
+          "18:38:20.666",
+          "fallback cause=长时间没有画面 from=0 to=1"
+        ],
+        [
+          "18:38:24.251",
+          "prepared line=1 episode=2 setupMs=554"
+        ],
+        [
+          "18:38:35.411",
+          "video-decoder-ready line=1 elapsedMs=11341 initMs=1355"
+        ],
+        [
+          "18:38:41.284",
+          "first-frame line=1 episode=2 start=2500 elapsedMs=17214"
+        ],
+        [
+          "18:38:42.935",
+          "timeout phase=start line=1 elapsedMs=18865"
+        ],
+        [
+          "18:39:07.129",
+          "recovery +83604ms failed IllegalStateException"
+        ]
+      ]
+    },
+    {
+      "build": "B12",
+      "sequence": 2,
+      "guestProcess": 2,
+      "startUtc": "18:39:26.790",
+      "runtime": "x86 verify (manual ART pre-verification)",
+      "outcome": "passed",
+      "logSha256": "fa08d0a00203ebf63ad06200b8055ce9cb4a6f8cf85facb293ce3e9d389a24fe",
+      "result": {
+        "episode1Complete": false,
+        "episode1Ms": 416,
+        "episode1RevisionMs": 1797446110001,
+        "episode2Complete": false,
+        "episode2Ms": 2500,
+        "episode2RevisionMs": 1797445896765,
+        "firstMs": -1,
+        "laterMs": -1,
+        "mode": "home",
+        "readOnly": true,
+        "wallMs": 108,
+        "code": -1
+      },
+      "events": []
+    }
+  ],
+  "pairs": [
+    {
+      "probe": "recovery",
+      "probeSequence": 1,
+      "readbackSequence": 2,
+      "enteredNewProcess": true,
+      "episode": "episode2",
+      "probeCode": 0,
+      "readOnlyHome": true,
+      "storedPositionMs": 2500,
+      "storedRevisionMs": 1797445896765,
+      "storedCompleted": false,
+      "reason": "No fresh in-process exit checkpoint or independent readback; no persistence pass.",
+      "priorRowUnchanged": true,
+      "otherEpisodeUnchanged": true
+    }
+  ]
+}
