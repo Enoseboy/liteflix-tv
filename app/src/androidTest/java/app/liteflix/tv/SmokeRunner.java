@@ -116,7 +116,7 @@ public final class SmokeRunner extends Instrumentation {
             throw new IllegalStateException("no-earned-motion");
         return retries;
     }
-    private static String visibleLabel(View view,String prefix) {
+    static String visibleLabel(View view,String prefix) {
         if(!view.isShown())return "";
         if(view instanceof TextView) {
             String s=((TextView)view).getText().toString();
@@ -186,7 +186,7 @@ public final class SmokeRunner extends Instrumentation {
         }
         return false;
     }
-    private static void key(Activity target,int code) {
+    static void key(Activity target,int code) {
         target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
         target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
     }
@@ -219,6 +219,11 @@ public final class SmokeRunner extends Instrumentation {
         result.putInt("rejectedTickets",2);
         result.putBoolean("noWebViewCreated",true);
         result.putBoolean("unchangedHistory",true);
+    }
+    private void remotePanel(Context target)throws InterruptedException {
+        player=startActivitySync(new Intent(target,PlayerActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("id",SAMPLE).putExtra("episode","s1:e2"));
+        new RemotePanelProbe(this,player,result).run();
     }
     // Observe only the lab's visible TV badges and the lack of VOD-history writes.
     private void requireAir(String channel,String state,long waitMs) throws InterruptedException {
@@ -285,6 +290,12 @@ public final class SmokeRunner extends Instrumentation {
         };
         try {
             if(!"app.liteflix.tv.debug".equals(target.getPackageName()))throw new IllegalArgumentException("wrong-target");
+            if(mode.equals("gestures")){
+                result.putString("mode",mode);
+                remotePanel(target);
+                code=Activity.RESULT_OK;
+                return;
+            }
             if(mode.equals("live")){
                 result.putString("mode",mode);
                 localBroadcast(target);

@@ -14,8 +14,68 @@ final class RemoteControls {
     Action chooserKind;
     long hideAt;
 
+    static final class Selection {
+        final Action kind;
+        final int index,size;
+        final long generation;
+        private Selection(Action kind,int index,int size,long generation){
+            this.kind=kind;this.index=index;this.size=size;this.generation=generation;
+        }
+    }
+    private long sourceGeneration;
+    private Selection pending;
+
+    static boolean handles(int key) {
+        switch(key){
+            case 4:case 19:case 20:case 21:case 22:case 23:case 66:case 85:case 87:case 88:
+            case 89:case 90:case 111:case 126:case 127:case 160:return true;
+            default:return false;
+        }
+    }
+    // A player source can change even with no key event (automatic fallback,
+    // renderer error, stop/recreate). Preserve only the valid parent button,
+    // never the previous episode's list, count or deferred confirmation.
+    void sourceChanged(long generation,long now) {
+        if(generation<sourceGeneration)return;
+        sourceGeneration=generation;
+        pending=null;
+        if(layer==Layer.CHOOSER)layer=Layer.BAR;
+        if(layer==Layer.BAR)hideAt=now+4700;
+        clearPicker();
+    }
+    void afterSetup(long generation,long now) {
+        // Time blocked constructing the next player's UI is not reading time.
+        if(generation==sourceGeneration && layer==Layer.BAR)hideAt=now+4700;
+    }
+    private void clearPicker() {
+        chooserKind=null;
+        count=0;
+        choice=-1;
+    }
+    private int currentSize(Action kind,int episodes,int lines) {
+        return kind==Action.CHOOSE_EPISODE?episodes:kind==Action.CHOOSE_ROUTE?lines:0;
+    }
+    void validate(long generation,int episodes,int lines,long now) {
+        if(generation!=sourceGeneration ||
+             (layer==Layer.CHOOSER && (count!=currentSize(chooserKind,episodes,lines) ||
+                choice<0 || choice>=count)))sourceChanged(generation,now);
+    }
+    Selection take(long generation,int episodes,int lines) {
+        if(generation!=sourceGeneration)return null;
+        Selection value=pending;pending=null;
+        if(value==null || value.generation!=generation ||
+            value.size!=currentSize(value.kind,episodes,lines) || value.index<0 || value.index>=value.size)
+            return null;
+        return value;
+    }
     void choose(Action mode, int selection, int max) {
-        if (max < 1) return;
+        pending=null;
+        if (max<1 || (mode!=Action.CHOOSE_EPISODE && mode!=Action.CHOOSE_ROUTE)) {
+            if(layer==Layer.CHOOSER)layer=Layer.BAR;
+            clearPicker();
+            return;
+        }
+        for(int i=0;i<ORDER.length;i++)if(ORDER[i]==mode)focus=i;
         chooserKind=mode;
         layer=Layer.CHOOSER;
         choice=Math.max(0,Math.min(selection,max-1));
@@ -29,6 +89,8 @@ final class RemoteControls {
         return false;
     }
     Action input(int key, int repeats,long now) {
+        if(!handles(key))return Action.NONE;
+        pending=null;
         if (repeats>0 && !(key>=19&&key<=22 || key==89 || key==90)) return Action.NONE;
         hideAt=now+4700;
         switch(key) {
@@ -42,6 +104,7 @@ final class RemoteControls {
             case 4: case 111:
                 if(layer==Layer.HIDDEN) return Action.EXIT;
                 layer=layer==Layer.CHOOSER?Layer.BAR:Layer.HIDDEN;
+                clearPicker();
                 return Action.NONE;
             default: break;
         }
@@ -49,7 +112,12 @@ final class RemoteControls {
         if(layer==Layer.CHOOSER) {
             if(key==19||key==21) choice=Math.max(0,choice-1);
             if(key==20||key==22) choice=Math.min(count-1,choice+1);
-            if(ok) { layer=Layer.BAR; return Action.CONFIRM; }
+            if(ok) {
+                pending=new Selection(chooserKind,choice,count,sourceGeneration);
+                layer=Layer.BAR;
+                clearPicker();
+                return Action.CONFIRM;
+            }
             return Action.NONE;
         }
         if(layer==Layer.BAR) {

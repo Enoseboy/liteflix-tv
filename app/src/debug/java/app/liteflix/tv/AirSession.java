@@ -191,8 +191,8 @@ final class AirSession implements LocalSignalSession {
         }
     }
     @Override public boolean key(KeyEvent e){
-        if(!running)return false;
-        if(e.getAction()!=KeyEvent.ACTION_DOWN)return true;
+        if(!running || !AirRemote.handles(e.getKeyCode()))return false;
+        if(e.getAction()!=KeyEvent.ACTION_DOWN)return e.getAction()==KeyEvent.ACTION_UP;
         switch(keys.input(e.getKeyCode(),e.getRepeatCount())){
             case EXIT:owner.finish();return true;
             case SELECT:case REFRESH:case RESUME:load();return true;

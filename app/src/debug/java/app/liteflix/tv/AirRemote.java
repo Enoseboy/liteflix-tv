@@ -5,7 +5,15 @@ final class AirRemote {
     enum Action { NONE, SELECT, REFRESH, PAUSE, RESUME, EXIT, OTHER }
     int channel,focus;
     boolean menu,failed,paused;
+    static boolean handles(int key) {
+        switch(key){
+            case 4:case 19:case 20:case 21:case 22:case 23:case 66:case 82:case 85:case 87:
+            case 88:case 111:case 126:case 127:case 160:case 166:case 167:return true;
+            default:return false;
+        }
+    }
     Action input(int key,int repeat){
+        if(!handles(key))return Action.OTHER;
         if(repeat!=0)return Action.NONE;
         if(key==4 || key==111) {
             if(!menu)return Action.EXIT;

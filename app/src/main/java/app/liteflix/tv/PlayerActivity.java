@@ -238,6 +238,7 @@ public final class PlayerActivity extends Activity {
     }
     private void dispose() {
         ++generation;
+        remote.sourceChanged(generation,SystemClock.elapsedRealtime());
         if (proof!=null) {
             save();
             proof.release();
@@ -375,6 +376,7 @@ public final class PlayerActivity extends Activity {
             // A route's deadline starts at prepare, not at Activity creation.
             attempt.begin(now,paused);
             active.prepare();
+            remote.afterSetup(token,SystemClock.elapsedRealtime());
             trackPause(active,attempt);
             debug("prepared line="+line+" episode="+(episodeIndex+1)+" setupMs="+(now-requested));
         } catch (RuntimeException e) {
@@ -447,7 +449,8 @@ public final class PlayerActivity extends Activity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if(local!=null && !stopped)return local.key(event)||super.dispatchKeyEvent(event);
         int key=event.getKeyCode();
-        if(!handles(key)||stopped) return super.dispatchKeyEvent(event);
+        if(stopped||!RemoteControls.handles(key) ||
+                (event.getAction()!=KeyEvent.ACTION_DOWN && event.getAction()!=KeyEvent.ACTION_UP)) return super.dispatchKeyEvent(event);
         if(event.getAction()!=KeyEvent.ACTION_DOWN) return true;
         if(pendingStart || routes==null || route==null || surface==null) {
             if(key==KeyEvent.KEYCODE_BACK || key==KeyEvent.KEYCODE_ESCAPE)finish();
@@ -456,6 +459,7 @@ public final class PlayerActivity extends Activity {
         long now=SystemClock.elapsedRealtime();
         if((key==21||key==22||key==89||key==90)&&event.getRepeatCount()>0&&now-lastSeekAt<180) return true;
         lastSeekAt=now;
+        remote.validate(generation,episodes.size(),routes.length,now);
         Action a=remote.input(key,event.getRepeatCount(),now);
         switch(a) {
             case PLAY: toggle(true); break;
@@ -468,8 +472,10 @@ public final class PlayerActivity extends Activity {
             case CHOOSE_EPISODE: remote.choose(a,episodeIndex,episodes.size());break;
             case CHOOSE_ROUTE: remote.choose(a,routeIndex,routes.length);break;
             case CONFIRM:
-                if(remote.chooserKind==Action.CHOOSE_EPISODE) episode(remote.choice);
-                else if(remote.choice!=routeIndex) { attempts=0; switchLine(remote.choice); }
+                RemoteControls.Selection selection=remote.take(generation,episodes.size(),routes.length);
+                if(selection==null)break;
+                if(selection.kind==Action.CHOOSE_EPISODE) episode(selection.index);
+                else if(selection.index!=routeIndex) { attempts=0; switchLine(selection.index); }
                 break;
             case SUBTITLES:
                 if(route.captions==null) hint("暂无字幕",1200);
@@ -481,9 +487,6 @@ public final class PlayerActivity extends Activity {
         }
         paint();
         return true;
-    }
-    private boolean handles(int k) {
-        return KeyMap.action(k)!=null||k==126||k==127||k==87||k==88||k==89||k==90;
     }
     private final Runnable timer=new Runnable() {
         @Override public void run() {
@@ -506,6 +509,7 @@ public final class PlayerActivity extends Activity {
     private void paint() {
         if(stopped||route==null) return;
         long now=SystemClock.elapsedRealtime();
+        remote.validate(generation,episodes.size(),routes.length,now);
         boolean panel=remote.layer==Layer.BAR, chooser=remote.layer==Layer.CHOOSER;
         if (failed) notice.setText("播放失败  ·  确定重试  /  返回详情");
         else if (completed) notice.setText("播放结束  ·  确定重播  /  返回详情");
