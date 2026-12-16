@@ -1,0 +1,71 @@
+{
+  "sampleSha256": "c58d7e5e581663898bff63c5e5517ee57ea3e856f144a70566733bbaf55d5e25",
+  "viewports": {
+    "1280x720": {
+      "frameCountFirst": 19,
+      "dimension": [
+        960,
+        540,
+        35
+      ],
+      "seekDelta": 10.0,
+      "clampedEnd": 34.75,
+      "actualCheckpoint": 0.625,
+      "resumedFrom": 0.625,
+      "sourceTeardown": {
+        "paused": true,
+        "sourceCleared": true,
+        "detached": true,
+        "checkpoint": 0.625
+      },
+      "controlMenuNoSeek": "passed",
+      "backgroundSuspend": "passed",
+      "liveDoesNotStartPlayer": "passed",
+      "outbound": []
+    },
+    "1920x1080": {
+      "frameCountFirst": 19,
+      "dimension": [
+        960,
+        540,
+        35
+      ],
+      "seekDelta": 10.0,
+      "clampedEnd": 34.75,
+      "actualCheckpoint": 0.666667,
+      "resumedFrom": 0.666667,
+      "sourceTeardown": {
+        "paused": true,
+        "sourceCleared": true,
+        "detached": true,
+        "checkpoint": 0.666667
+      },
+      "controlMenuNoSeek": "passed",
+      "backgroundSuspend": "passed",
+      "liveDoesNotStartPlayer": "passed",
+      "outbound": []
+    },
+    "3840x2160": {
+      "frameCountFirst": 19,
+      "dimension": [
+        960,
+        540,
+        35
+      ],
+      "seekDelta": 10.0,
+      "clampedEnd": 34.75,
+      "actualCheckpoint": 0.583333,
+      "resumedFrom": 0.586834,
+      "sourceTeardown": {
+        "paused": true,
+        "sourceCleared": true,
+        "detached": true,
+        "checkpoint": 0.583333
+      },
+      "controlMenuNoSeek": "passed",
+      "backgroundSuspend": "passed",
+      "liveDoesNotStartPlayer": "passed",
+      "outbound": []
+    }
+  }
+}

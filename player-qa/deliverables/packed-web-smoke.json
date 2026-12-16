@@ -1,0 +1,56 @@
+{
+  "embeddedHtmlSha256": "ad329fb1c4107ed7ca0964ab48b6bc238e2481f1ec1a991f8a1ed056ee454437",
+  "viewports": {
+    "1280x720": {
+      "verified": [
+        "home/8 slides",
+        "detail and no playback",
+        "row overflow and original focus",
+        "D-pad remote search and Back"
+      ],
+      "railScrollPx": 345,
+      "catalog": 48,
+      "artworkPolicy": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "outbound": []
+    },
+    "1920x1080": {
+      "verified": [
+        "home/8 slides",
+        "detail and no playback",
+        "row overflow and original focus",
+        "D-pad remote search and Back"
+      ],
+      "railScrollPx": 164,
+      "catalog": 48,
+      "artworkPolicy": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "outbound": []
+    },
+    "3840x2160": {
+      "verified": [
+        "home/8 slides",
+        "detail and no playback",
+        "row overflow and original focus",
+        "D-pad remote search and Back"
+      ],
+      "railScrollPx": 328,
+      "catalog": 48,
+      "artworkPolicy": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "outbound": []
+    }
+  }
+}

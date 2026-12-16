@@ -1,0 +1,13 @@
+Native key mapping: 16/16 assertions passed (host JVM)
+ 'classes.dex'...
+test_signer_sha256=ecdf13d9c225853bfc7175fc06e7d7d2c03871b6159da5d34f5fe7ab340265b7
+package: name='app.liteflix.tv.playerqa' versionCode='500' versionName='0.5.0-playerqa' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'23'
+targetSdkVersion:'34'
+application-label:'LiteFlix TV 播放 QA'
+launchable-activity: name='app.liteflix.tv.playerqa.TvHomeQaActivity'  label='' icon=''
+leanback-launchable-activity: name='app.liteflix.tv.playerqa.TvHomeQaActivity'  label='' icon='' banner=''
+apk_bytes=3027632
+apk_sha256=3bf5443dfc1473a39e59dde05ece7df0d5d0ee84039f150719e84db7514563db
+packaged_html_sha256=ad329fb1c4107ed7ca0964ab48b6bc238e2481f1ec1a991f8a1ed056ee454437
+packaged_sample_sha256=c58d7e5e581663898bff63c5e5517ee57ea3e856f144a70566733bbaf55d5e25

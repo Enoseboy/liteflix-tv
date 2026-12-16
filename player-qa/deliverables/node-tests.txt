@@ -1,0 +1,14 @@
+✔ 48 original metadata items, no repeated ids, and records immutable (1.816215ms)
+✔ search matches Chinese title and seeded transliteration (2.269249ms)
+✔ offline adapter forbids external fields, duplicates, and alternate source (1.086034ms)
+✔ paused, seeking and initial decoded frame do not write bookmark (2.407392ms)
+✔ nonlinear discontinuity and duplicate frames do not write bookmark (0.631942ms)
+✔ jump clamped to duration bounds and invalid actual timeline rejected (0.300873ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 288.705316
