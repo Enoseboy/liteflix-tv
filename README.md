@@ -33,4 +33,5 @@ TV 客户端读取手机仓库根目录的静态数据（只读）：
 - [手机版找源测源保活工作流接入规范](docs/SOURCE_PIPELINE_INTEGRATION.md)
 - [高分电视项目参考笔记](docs/REFERENCE_NOTES.md)
 - [v0.1.0 开发路线与验收](docs/DEV_ROADMAP.md)
+- [完整开发任务书（v0.5.0 正式可用版）](docs/FULL_DEVELOPMENT_TASK.md)
 - [Owner 待办](docs/OWNER_ACTIONS.md)
