@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.liteflix.tv.routeqa" android:versionCode="700" android:versionName="0.7.0-routeqa">
+  <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
+  <uses-feature android:name="android.software.leanback" android:required="false" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <application android:allowBackup="false" android:label="LiteFlix TV 线路测试版" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false" android:icon="@drawable/ic_launcher" android:banner="@drawable/tv_banner">
+    <activity android:name="app.liteflix.tv.routeqa.TvHomeQaActivity" android:exported="true" android:screenOrientation="landscape">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

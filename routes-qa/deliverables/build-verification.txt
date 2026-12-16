@@ -1,0 +1,17 @@
+Native key mapping: 16/16 assertions passed (host JVM)
+ 'classes.dex'...
+test_signer_sha256=c2c1dd032aeed8e195b11551bcd47ba98ab91f5d5e88471538fd4d2ade9301e2
+package: name='app.liteflix.tv.routeqa' versionCode='700' versionName='0.7.0-routeqa' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'23'
+targetSdkVersion:'34'
+application-label:'LiteFlix TV 线路测试版'
+launchable-activity: name='app.liteflix.tv.routeqa.TvHomeQaActivity'  label='' icon=''
+leanback-launchable-activity: name='app.liteflix.tv.routeqa.TvHomeQaActivity'  label='' icon='' banner=''
+asset_fixture-sample.mp4_sha256=c58d7e5e581663898bff63c5e5517ee57ea3e856f144a70566733bbaf55d5e25
+asset_fixture-island-e2-720.mp4_sha256=1a27304ee11524a9e22e3b8734c84d285d231f384e44dd87a301c366205644b6
+asset_fixture-island-e2-360.mp4_sha256=b00df12c759b7ec21c033be70e0df19c20e92b0ecfae87801981779efbf52b24
+zero_permissions=true;media3_included=false;all_assets_equal=true
+apk_bytes=3674956
+apk_sha256=e3a78d46932a17db0fd108e35f223652187506ee16f3b5a0a89d8d7559780ef5
+packaged_html_sha256=dd98eb53b6928c1c6a74884d91dec85c4d1364aea75cb80c5de4a5ac2a1e61eb
+packaged_sample_sha256=c58d7e5e581663898bff63c5e5517ee57ea3e856f144a70566733bbaf55d5e25
