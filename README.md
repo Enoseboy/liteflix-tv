@@ -1,2 +1,31 @@
-# liteflix-tv
-LiteFlix Android TV 独立客户端：版本分支保存每版源码、构建脚本与测试记录
+# LiteFlix TV
+
+LiteFlix 的独立 Android TV 客户端。**不是手机版网页的放大版**：界面、焦点、遥按键位和播放器都按电视遥控器重新做。
+
+- 仓库：[Enoseboy/liteflix-tv](https://github.com/Enoseboy/liteflix-tv)
+- 目标包名：`app.liteflix.tv`，可与手机版 `app.liteflix.mobile` 同时安装
+- 首版开发分支：`v0.1.0`
+
+## 分支与版本规则
+
+- `main`：只放总览、设计规范、版本索引、发布用 `latest.json` 与归档 APK；不放正在开发的源码。
+- 每个版本一条独立分支，例如 `v0.1.0`、`v0.1.1`。**源码、构建脚本、测试和每轮 QA 记录都提交在对应版本分支**。
+- 版本完成后从该分支构建签名 APK，归档到 `main` 的 `apk/`，并更新 `latest.json` 与 `versions.json`。
+- 不要在本仓库引用、修改或提交手机仓库 `Enoseboy/liteflix-catalog` 的源码；只读取它的线上 JSON 数据。
+
+## 数据契约
+
+TV 客户端读取手机仓库根目录的静态数据（只读）：
+
+- `https://raw.githubusercontent.com/Enoseboy/liteflix-catalog/main/catalog.json`
+- `https://raw.githubusercontent.com/Enoseboy/liteflix-catalog/main/sources.json`
+- `https://raw.githubusercontent.com/Enoseboy/liteflix-catalog/main/live.json`
+
+字段结构见手机仓库 `docs/AGENTS.md` 第 5 节。TV 客户端会本地缓存，离线时先展示缓存。
+
+## 文档
+
+- [UI 与交互规范](docs/UI_SPEC.md)
+- [高分电视项目参考笔记](docs/REFERENCE_NOTES.md)
+- [v0.1.0 开发路线与验收](docs/DEV_ROADMAP.md)
+- [Owner 待办](docs/OWNER_ACTIONS.md)
