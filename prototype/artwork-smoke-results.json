@@ -1,0 +1,12 @@
+{
+  "weak": {
+    "decoded": true,
+    "modeAt3840": "typographic",
+    "retreatedAboveNativeSize": false
+  },
+  "full": {
+    "decoded": true,
+    "modeAt3840": "licensed-native-size",
+    "retreatedAboveNativeSize": true
+  }
+}

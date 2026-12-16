@@ -1,0 +1,86 @@
+{
+  "1280x720": {
+    "initial": {
+      "screen": "home",
+      "area": "main",
+      "opened": null,
+      "item": "hero|play",
+      "group": "hero",
+      "hero": "typographic",
+      "width": 1097,
+      "viewport": 1097,
+      "vertical": 0
+    },
+    "railScrollAfterKeys": 147,
+    "overflowingRailScroll": 345,
+    "focusRestore": "passed",
+    "sectionJump": "passed",
+    "search": "passed",
+    "heroIdleSec": null,
+    "imagePolicy": {
+      "weak": false,
+      "high": true,
+      "downsampleNeeded": false,
+      "remote": false,
+      "unknown": false,
+      "portrait": false
+    },
+    "networkRequests": []
+  },
+  "1920x1080": {
+    "initial": {
+      "screen": "home",
+      "area": "main",
+      "opened": null,
+      "item": "hero|play",
+      "group": "hero",
+      "hero": "typographic",
+      "width": 1685,
+      "viewport": 1685,
+      "vertical": 0
+    },
+    "railScrollAfterKeys": 0,
+    "overflowingRailScroll": 164,
+    "focusRestore": "passed",
+    "sectionJump": "passed",
+    "search": "passed",
+    "heroIdleSec": null,
+    "imagePolicy": {
+      "weak": false,
+      "high": true,
+      "downsampleNeeded": false,
+      "remote": false,
+      "unknown": false,
+      "portrait": false
+    },
+    "networkRequests": []
+  },
+  "3840x2160": {
+    "initial": {
+      "screen": "home",
+      "area": "main",
+      "opened": null,
+      "item": "hero|play",
+      "group": "hero",
+      "hero": "typographic",
+      "width": 3370,
+      "viewport": 3370,
+      "vertical": 0
+    },
+    "railScrollAfterKeys": 0,
+    "overflowingRailScroll": 328,
+    "focusRestore": "passed",
+    "sectionJump": "passed",
+    "search": "passed",
+    "heroIdleSec": 4.6,
+    "imagePolicy": {
+      "weak": false,
+      "high": true,
+      "downsampleNeeded": false,
+      "remote": false,
+      "unknown": false,
+      "portrait": false
+    },
+    "networkRequests": []
+  }
+}

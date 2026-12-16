@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'">
+<link rel="stylesheet" href="tv-home.css">
+<title>LiteFlix TV｜大屏交互原型</title>
+</head>
+<body>
+<div id="shell">
+ <aside class="side">
+   <div class="brand"><span class="signal" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M7 4.5l8 5.5-8 5.5z"/></svg></span><span>LiteFlix<small>TV</small></span></div>
+   <p class="side-label">浏览</p>
+   <nav id="nav" aria-label="电视栏目"></nav>
+   <div class="side-footer"><span class="status-dot"></span><span>离线设计预览</span></div>
+ </aside>
+ <main id="view" tabindex="-1" aria-label="栏目内容"></main>
+</div>
+<section id="detail" role="dialog" aria-modal="true" aria-label="影片详情" hidden>
+ <div class="dialog" id="dialog-card"></div>
+</section>
+<template id="icons">
+ <svg data-icon="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M10 21v-6h4v6"/></svg>
+ <svg data-icon="film" viewBox="0 0 24 24"><path d="M4 8h16v12H4zM4 7l15-4 1 5H4zM8 6l3 2m3-3 3 2"/></svg>
+ <svg data-icon="series" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="13" rx="2"/><path d="M8 22h8m-6-12 5 2.5-5 2.5z"/></svg>
+ <svg data-icon="live" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="m7 3 5 4 5-4m-7 8 5 3-5 3z"/></svg>
+ <svg data-icon="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+ <svg data-icon="play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>
+ <svg data-icon="back" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg>
+</template>
+<script src="tv-nav.js"></script>
+<script src="tv-home.js"></script>
+</body>
+</html>
