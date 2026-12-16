@@ -11,6 +11,8 @@ val validateTvSigning = tasks.register("validateTvSigning") {
         check(hasSigning) { "Missing TV release signing environment. Use assembleDebug for local testing." }
     }
 }
+// Only the opt-in CPU emulator build is offered a longer startup watchdog.
+val tvSoftwareDiagnostics = providers.gradleProperty("tvSoftwareDiagnostics").orNull == "true"
 android {
     namespace = "app.liteflix.tv"
     compileSdk = 36
@@ -19,6 +21,7 @@ android {
         applicationId = "app.liteflix.tv"
         minSdk = 23
         targetSdk = 34
+        testInstrumentationRunner = "app.liteflix.tv.SmokeRunner"
         versionCode = 10000
         versionName = "1.0.0"
     }
@@ -35,11 +38,13 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
-            resValue("string", "app_name", "LiteFlix TV 开发版")
+            versionNameSuffix = if (tvSoftwareDiagnostics) "-cpu-diag" else "-debug"
+            buildConfigField("boolean", "TV_SOFTWARE_DIAGNOSTICS", tvSoftwareDiagnostics.toString())
+            resValue("string", "app_name", if (tvSoftwareDiagnostics) "LiteFlix TV 模拟器诊断" else "LiteFlix TV 开发版")
         }
         release {
             isDebuggable = false
+            buildConfigField("boolean", "TV_SOFTWARE_DIAGNOSTICS", "false")
             isMinifyEnabled = false
             resValue("string", "app_name", "LiteFlix TV")
             if (hasSigning) signingConfig = signingConfigs.getByName("tvRelease")

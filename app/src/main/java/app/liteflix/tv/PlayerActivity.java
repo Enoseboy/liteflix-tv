@@ -52,33 +52,47 @@ public final class PlayerActivity extends Activity {
     private Library library;
     private ExoPlayer player;
     private PlaybackEvidence proof;
-    private String id;
+    private String id,requestedEpisode;
     private List<String> episodes;
     private int episodeIndex,routeIndex,mode,speed;
-    private long generation,lastSaved,lastMotion,startAt,lastHintUntil,lastSeekAt;
+    private long generation,lastSaved,lastMotion,lastHintUntil,lastSeekAt;
     private long lastObserved,playOrigin;
     private boolean stopped,started,paused,failed,completed,subtitles=true;
     private LocalRoute[] routes;
     private LocalRoute route;
     private int attempts;
     private float scale;
+    private boolean pendingStart,foreground;
+    private long timeoutMs;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         id=getIntent().getStringExtra("id");
-        String episode=getIntent().getStringExtra("episode");
-        if (!Policy.id(id)||!Policy.episode(episode)) { finish(); return; }
+        requestedEpisode=getIntent().getStringExtra("episode");
+        if (!Policy.id(id)||!Policy.episode(requestedEpisode)) { finish(); return; }
+        // Leave the previous window's focus event free to complete. Do not touch
+        // preferences, build the Media3 UI or initialize codecs during onCreate.
+        View stage=new View(this);
+        stage.setBackgroundColor(0xff0d1119);
+        stage.setContentDescription(getString(R.string.player_starting));
+        setContentView(stage);
+        timeoutMs=StartPolicy.timeoutMs(BuildConfig.DEBUG, BuildConfig.TV_SOFTWARE_DIAGNOSTICS,
+                android.os.Build.DEVICE,android.os.Build.MODEL);
+    }
+
+    private boolean resolveOnce() {
+        if (routes != null) return routes.length != 0;
         episodes=BundledSamples.episodes(id);
-        episodeIndex=episodes.indexOf(episode);
-        routes=BundledSamples.resolve(id,episode);
-        if(episodeIndex<0 || routes.length==0) { finish(); return; }
+        episodeIndex=episodes.indexOf(requestedEpisode);
+        routes=BundledSamples.resolve(id,requestedEpisode);
+        if(episodeIndex<0 || routes.length==0) return false;
         library=new Library(this);
         defaults=PlaybackDefaults.read(this);
         mode=defaults.aspect;
         speed=defaults.speed;
         subtitles=defaults.subtitles();
         scale=getResources().getDisplayMetrics().widthPixels/1920f;
-        buildUi();
+        return true;
     }
 
     private int px(int dp) { return Math.max(1,Math.round(dp*scale)); }
@@ -145,15 +159,39 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onStart() {
         super.onStart();
-        if (routes==null || routes.length==0) return;
+        if (isFinishing()) return;
         stopped=false;
         if(started) paused=true;
         started=true;
+        pendingStart=true;
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        foreground=true;
+        if(hasWindowFocus())scheduleStart();
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if(focused)scheduleStart();
+    }
+    private void scheduleStart(){
+        if(!pendingStart || stopped || !foreground || isFinishing())return;
+        ui.removeCallbacks(startAfterFocus);
+        ui.post(startAfterFocus);
+    }
+    private final Runnable startAfterFocus=() -> {
+        if(!pendingStart || stopped || !foreground || isFinishing() || !hasWindowFocus())return;
+        pendingStart=false;
+        debug("player-window-ready graceMs="+timeoutMs);
+        if(!resolveOnce()){finish();return;}
+        if(surface==null)buildUi();
         attempts=0;
         load(routeIndex,library.resume(routes[routeIndex]));
-        ui.post(timer);
-    }
+        ui.removeCallbacks(this.timer);
+        ui.post(this.timer);
+    };
     @Override protected void onPause() {
+        foreground=false;
         if (player!=null) {
             paused=true;
             player.pause();
@@ -164,6 +202,7 @@ public final class PlayerActivity extends Activity {
     }
     @Override protected void onStop() {
         stopped=true;
+        pendingStart=false;
         ui.removeCallbacksAndMessages(null);
         dispose();
         super.onStop();
@@ -208,12 +247,18 @@ public final class PlayerActivity extends Activity {
         long resume=offset>=0 && offset<route.durationMs ? offset:0;
         lastSaved=-1; lastObserved=-1; playOrigin=resume; completed=false; failed=false;
         proof=new PlaybackEvidence(route,resume);
-        lastMotion=startAt=SystemClock.elapsedRealtime();
+        lastMotion=SystemClock.elapsedRealtime();
         hint("正在准备  ·  "+route.label,1800);
         try {
             // Strictly asset-only: neither media, captions nor an HLS subresource can use HTTP.
             DataSource.Factory source=() -> new AssetDataSource(getApplicationContext());
-            player=new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(source)).build();
+            // The only progressive fixture is AVC MP4. Avoid constructing sniffers
+            // for unrelated formats on low-power cold starts. HLS retains Media3's
+            // normal playlist/segment extractors; the only data source is assets.
+            DefaultMediaSourceFactory mediaSources=route.hls ? new DefaultMediaSourceFactory(source)
+                    : new DefaultMediaSourceFactory(source, () -> new androidx.media3.extractor.Extractor[]{
+                            new androidx.media3.extractor.mp4.Mp4Extractor()});
+            player=new ExoPlayer.Builder(this).setMediaSourceFactory(mediaSources).build();
             final ExoPlayer active=player;
             active.setAudioAttributes(AudioAttributes.DEFAULT,true);
             surface.setPlayer(active);
@@ -284,6 +329,9 @@ public final class PlayerActivity extends Activity {
             applySubtitles();
             active.setPlayWhenReady(!paused);
             active.prepare();
+            // A route's loading deadline begins at prepare, not before creating the player.
+            lastMotion=SystemClock.elapsedRealtime();
+            debug("prepared line="+line+" episode="+(episodeIndex+1));
         } catch (RuntimeException e) {
             debug("setup-failed "+e.getClass().getSimpleName());
             fail("播放器初始化失败",token);
@@ -348,8 +396,12 @@ public final class PlayerActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key=event.getKeyCode();
-        if(!handles(key)||routes==null||stopped) return super.dispatchKeyEvent(event);
+        if(!handles(key)||stopped) return super.dispatchKeyEvent(event);
         if(event.getAction()!=KeyEvent.ACTION_DOWN) return true;
+        if(pendingStart || routes==null || route==null || surface==null) {
+            if(key==KeyEvent.KEYCODE_BACK || key==KeyEvent.KEYCODE_ESCAPE)finish();
+            return true;
+        }
         long now=SystemClock.elapsedRealtime();
         if((key==21||key==22||key==89||key==90)&&event.getRepeatCount()>0&&now-lastSeekAt<180) return true;
         lastSeekAt=now;
@@ -389,7 +441,7 @@ public final class PlayerActivity extends Activity {
             remote.expire(now);
             if(player!=null&&!paused&&!completed&&!failed&&player.getPlayWhenReady()
                     && player.getPlaybackSuppressionReason()==Player.PLAYBACK_SUPPRESSION_REASON_NONE
-                    && now-lastMotion>18000) fail("长时间没有画面",generation);
+                    && now-lastMotion>timeoutMs) fail("长时间没有画面",generation);
             paint();
             ui.postDelayed(this,350);
         }

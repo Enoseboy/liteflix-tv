@@ -1,5 +1,12 @@
 <resources>
-    <string name="webview_unavailable">无法启动电视主页。请检查系统 WebView 版本，按返回退出。</string>
+    <string name="webview_unavailable">系统 WebView 暂时不可用，可尝试重新载入。</string>
+    <string name="recovery_title">完整主页未能载入</string>
+    <string name="recovery_timeout">主页载入超时，请重试或检查系统 WebView。</string>
+    <string name="recovery_renderer">系统 WebView 已停止响应，已切换到原生界面。</string>
+    <string name="recovery_retry">重新载入主页</string>
+    <string name="recovery_leave">退出 LiteFlix TV</string>
+    <string name="recovery_hint">上下选择　 ·　 确定进入　 ·　 返回退出</string>
+    <string name="player_starting">正在准备播放器…</string>
     <string name="player_info">%1$s　 第 %2$d 集　 ·　 %3$s　 ↓ 控制条</string>
     <string name="player_clock">%1$s　 ·　 第 %2$d 集　 %3$s / %4$s　 %5$s</string>
 </resources>

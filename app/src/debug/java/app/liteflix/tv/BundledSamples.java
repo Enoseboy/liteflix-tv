@@ -14,6 +14,13 @@ final class BundledSamples {
     static final String TITLE = "潮汐信号";
     private static final List<String> EPS = Collections.unmodifiableList(Arrays.asList("s1:e1","s1:e2"));
 
+    static RecoveryMenu.Sample[] recovery() {
+        return new RecoveryMenu.Sample[] {
+                new RecoveryMenu.Sample(ID,EPS.get(1),"本地样片 02  ·  720p MP4"),
+                new RecoveryMenu.Sample(ID,EPS.get(0),"本地样片 01  ·  1080p HLS")
+        };
+    }
+
     static List<String> episodes(String id) {
         if (ID.equals(id)) return EPS;
         if (STUB.equals(id)) return Collections.singletonList("s1:e1");

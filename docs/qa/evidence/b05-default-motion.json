@@ -1,0 +1,27 @@
+{
+  "targetSha256": "7eed31db23ebd7fd94dd867f2ceb18df7f524212da24402e83f21916bea6de32",
+  "testRunnerSha256": "9673c8994d4fe8e0f3c0a52cac5581ee692f5a1716dac0ac3306fe7aa6b9b623",
+  "device": "Android TV 30 x86 CPU-only",
+  "resolution": "1920x1080 screen; no confirmed video frame",
+  "mode": "player2",
+  "sample": "bundled episode 2",
+  "initialMotion": false,
+  "logs": [
+    "12-16 15:52:46.045  5142  5235 I LiteFlixSmoke: player2 +201ms starting prior=2625",
+    "12-16 15:52:54.687  5142  5235 I LiteFlixSmoke: player2 +8843ms entered-player",
+    "12-16 15:52:55.527  5142  5142 I LiteFlixTV: player-window-ready graceMs=18000",
+    "12-16 15:53:10.959  5142  5142 I LiteFlixTV: prepared line=0 episode=2",
+    "12-16 15:53:29.162  5142  5142 I LiteFlixTV: fallback cause=长时间没有画面 from=0 to=1",
+    "12-16 15:53:30.101  5142  5142 I LiteFlixTV: prepared line=1 episode=2",
+    "12-16 15:56:14.692  5142  5235 I LiteFlixSmoke: player2 +208847ms failed IllegalStateException"
+  ],
+  "instrumentation": [
+    "INSTRUMENTATION_RESULT: failure=no-earned-motion",
+    "INSTRUMENTATION_RESULT: firstMs=-1",
+    "INSTRUMENTATION_RESULT: laterMs=-1",
+    "INSTRUMENTATION_RESULT: mode=player2",
+    "INSTRUMENTATION_RESULT: previousMs=2625",
+    "INSTRUMENTATION_RESULT: wallMs=208849",
+    "INSTRUMENTATION_CODE: 0"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "variant": "debug",
+  "package": "app.liteflix.tv.debug",
+  "versionCode": 10000,
+  "versionName": "1.0.0-debug",
+  "minSdk": 23,
+  "targetSdk": 34,
+  "bytes": 6610539,
+  "sha256": "7eed31db23ebd7fd94dd867f2ceb18df7f524212da24402e83f21916bea6de32",
+  "signatureSchemes": [
+    "v1",
+    "v2"
+  ],
+  "debugCertSha256": "bb253f4bb51713982ed95a6fb6fc75c870a611fd14c96237a46b3243da9bc8a4",
+  "permissions": [
+    "android.permission.INTERNET"
+  ],
+  "tvBanner": [
+    320,
+    180
+  ],
+  "assetsCompared": 22,
+  "unitTests": {
+    "app.liteflix.tv.NativeBoundaryTest": 15,
+    "app.liteflix.tv.PlaybackDefaultsTest": 2,
+    "app.liteflix.tv.RecoveryMenuTest": 6,
+    "app.liteflix.tv.data.CatalogRepositoryTest": 17,
+    "app.liteflix.tv.data.CatalogStoreTest": 5,
+    "app.liteflix.tv.data.CmsMatcherTest": 6,
+    "app.liteflix.tv.data.ReleaseCheckTest": 7
+  },
+  "lintErrors": 0,
+  "lintWarnings": [
+    "OldTargetApi",
+    "UnusedAttribute",
+    "RedundantLabel",
+    "GradleDependency",
+    "DiscouragedApi",
+    "DiscouragedApi",
+    "IconMissingDensityFolder"
+  ],
+  "runtimeTest": false,
+  "productionSignature": false,
+  "onlinePlaybackTest": false
+}

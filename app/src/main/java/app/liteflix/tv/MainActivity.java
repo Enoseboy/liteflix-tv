@@ -3,7 +3,6 @@ package app.liteflix.tv;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.webkit.JavascriptInterface;
@@ -12,7 +11,6 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.TextView;
 import android.widget.Toast;
 import app.liteflix.tv.data.ReleaseCheck;
 import org.json.JSONObject;
@@ -27,7 +25,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /** A single trusted packaged HTTPS origin; no proxy, no disk URL and no external Intent routing. */
 public final class MainActivity extends Activity {
-    private WebView web;
+    private volatile WebView web;
+    private RecoveryScreen recovery;
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable startupTimeout=() -> {
+        if (!this.closing && !this.ready && this.web!=null) failurePage(R.string.recovery_timeout,false);
+    };
     private Directory directory;
     private Library library;
     private final AtomicBoolean opening=new AtomicBoolean();
@@ -54,28 +57,91 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         directory = new Directory(getApplicationContext());
         library = new Library(this);
-        try { openHome(); }
-        catch (RuntimeException e) { failurePage(); }
+        tryHome();
     }
 
     private static void trace(String event) {
         if (BuildConfig.DEBUG) android.util.Log.i("LiteFlixTV",event);
     }
 
-    private void failurePage() {
-        trace("home-unavailable");
-        ready=false;
-        if (web != null) {
-            web.removeJavascriptInterface("LiteFlixTV");
-            web.destroy();
-            web=null;
+    private void tryHome() {
+        if(closing || isFinishing())return;
+        recovery=null;
+        try { openHome(); }
+        catch (RuntimeException | LinkageError unavailable) {
+            failurePage(R.string.webview_unavailable,false);
         }
-        TextView t=new TextView(this);
-        t.setText(R.string.webview_unavailable);
-        t.setTextColor(Color.WHITE);
-        t.setGravity(android.view.Gravity.CENTER);
-        t.setTextSize(20);
-        setContentView(t);
+    }
+    private void dropHome(boolean rendererGone) {
+        main.removeCallbacks(startupTimeout);
+        ready=false;
+        WebView old=web;
+        web=null; // stale asynchronous callbacks and bridges may not operate on a replacement
+        if(old==null)return;
+        old.removeCallbacks(poll);
+        android.view.ViewParent owner=old.getParent();
+        if(owner instanceof android.view.ViewGroup)((android.view.ViewGroup)owner).removeView(old);
+        if(!rendererGone) {
+            try {
+                old.removeJavascriptInterface("LiteFlixTV");
+                old.stopLoading();
+            } catch(RuntimeException discarded) { /* a dead implementation may refuse cleanup */ }
+        }
+        try { old.destroy(); } catch(RuntimeException discarded) { /* never reuse this WebView */ }
+    }
+    private void failurePage(int reason,boolean rendererGone) {
+        dropHome(rendererGone);
+        if(closing || isFinishing())return;
+        trace(rendererGone?"recovery-renderer":reason==R.string.recovery_timeout?"recovery-timeout":"recovery-webview");
+        recovery=new RecoveryScreen(this,reason,BundledSamples.recovery(),new RecoveryScreen.Action(){
+            @Override public void retry(){ if(resumed && !closing)tryHome(); }
+            @androidx.media3.common.util.UnstableApi
+            @Override public void sample(RecoveryMenu.Sample entry) {
+                if(!requestPlay(null,entry.id,entry.episode))
+                    Toast.makeText(MainActivity.this,"本地样片暂不可用",Toast.LENGTH_SHORT).show();
+            }
+        });
+        recovery.show();
+    }
+
+    @SuppressWarnings("deprecation")
+    private class LocalClient extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+        @Override public boolean shouldOverrideUrlLoading(WebView v,String url) { return true; }
+
+        @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            String leaf=Policy.asset(r.getMethod(), r.getUrl().toString(), r.isForMainFrame());
+            if (leaf != null) {
+                try {
+                    String type=leaf.endsWith(".css")?"text/css":
+                            leaf.endsWith(".js")?"application/javascript":"text/html";
+                    return new WebResourceResponse(type,"UTF-8",200,"OK",
+                            Collections.singletonMap("X-Content-Type-Options","nosniff"),getAssets().open(leaf));
+                } catch (IOException e) { /* reject, never fall through to network */ }
+            }
+            return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",
+                    Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override public void onPageFinished(WebView v,String url) {
+            if (closing || web!=v || !Policy.START.equals(url)) return;
+            v.evaluateJavascript("!!window.LiteFlixTVHome",value -> {
+                if (closing || web!=v) return;
+                main.removeCallbacks(startupTimeout);
+                ready="true".equals(value);
+                if (!ready) { failurePage(R.string.webview_unavailable,false); return; }
+                trace("home-ready");
+                v.requestFocus();
+                refresh(false);
+            });
+        }
+    }
+    @androidx.annotation.RequiresApi(26)
+    private final class ModernClient extends LocalClient {
+        @Override public boolean onRenderProcessGone(WebView v,android.webkit.RenderProcessGoneDetail detail) {
+            if(web==v)failurePage(R.string.recovery_renderer,true);
+            return true;
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -97,39 +163,12 @@ public final class MainActivity extends Activity {
         s.setDomStorageEnabled(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         s.setJavaScriptEnabled(true);
-        web.setWebViewClient(new WebViewClient() {
-            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
-            @Override public boolean shouldOverrideUrlLoading(WebView v,String url) { return true; }
-
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                String leaf=Policy.asset(r.getMethod(), r.getUrl().toString(), r.isForMainFrame());
-                if (leaf != null) {
-                    try {
-                        String type=leaf.endsWith(".css")?"text/css":
-                                leaf.endsWith(".js")?"application/javascript":"text/html";
-                        return new WebResourceResponse(type,"UTF-8",200,"OK",
-                                Collections.singletonMap("X-Content-Type-Options","nosniff"),getAssets().open(leaf));
-                    } catch (IOException e) { /* reject, never fall through to network */ }
-                }
-                return new WebResourceResponse("text/plain","UTF-8",403,"Blocked",
-                        Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
-            }
-
-            @Override public void onPageFinished(WebView v,String url) {
-                if (closing || web!=v || !Policy.START.equals(url)) return;
-                v.evaluateJavascript("!!window.LiteFlixTVHome",value -> {
-                    if (closing || web!=v) return;
-                    ready="true".equals(value);
-                    if (!ready) { failurePage(); return; }
-                    trace("home-ready");
-                    v.requestFocus();
-                    refresh(false);
-                });
-            }
-        });
-        web.addJavascriptInterface(new Bridge(),"LiteFlixTV");
+        web.setWebViewClient(android.os.Build.VERSION.SDK_INT>=26?new ModernClient():new LocalClient());
+        web.addJavascriptInterface(new Bridge(web),"LiteFlixTV");
         setContentView(web);
+        main.postDelayed(startupTimeout,30000);
         web.loadUrl(Policy.START);
+        if(resumed)web.postDelayed(poll,60000);
     }
 
     private boolean refresh(boolean force) {
@@ -204,47 +243,57 @@ public final class MainActivity extends Activity {
         return true;
     }
 
+    @androidx.media3.common.util.UnstableApi
+    private boolean requestPlay(WebView owner,String id,String episode) {
+        if (!resumed || closing || owner!=web || !Policy.id(id) || !Policy.episode(episode)
+                || !directory.episodes(id).contains(episode)
+                || BundledSamples.resolve(id,episode).length==0 || !opening.compareAndSet(false,true)) return false;
+        // Never start the player inside a D-pad key-up dispatch; let the UI
+        // acknowledge the outgoing key before asking Android to transfer focus.
+        main.post(() -> {
+            if (closing || !resumed || owner!=web) { opening.set(false); return; }
+            try {
+                startActivity(new Intent(MainActivity.this,PlayerActivity.class)
+                        .putExtra("id",id).putExtra("episode",episode));
+            } catch (RuntimeException e) {
+                opening.set(false);
+                Toast.makeText(MainActivity.this,"播放器启动失败",Toast.LENGTH_SHORT).show();
+            }
+        });
+        return true;
+    }
+
     /** Arguments are validated here AND upon entering PlayerActivity. No URL parameter exists. */
     public final class Bridge {
+        private final WebView owner;
+        Bridge(WebView origin){owner=origin;}
+        private boolean inactive(){return closing || web!=owner;}
         @JavascriptInterface public String bootstrap() {
-            if (closing) return "{}";
+            if (inactive()) return "{}";
             try {
                 return directory.document(library.snapshot(),syncing.get());
             } catch (JSONException e) { return "{}"; }
         }
         @JavascriptInterface public String library() {
-            if (closing) return "{}";
+            if (inactive()) return "{}";
             try { return library.snapshot().toString(); }
             catch (JSONException e) { return "{}"; }
         }
         @JavascriptInterface public String episodes(String id) {
-            return !closing && Policy.id(id) ? new JSONArray(directory.episodes(id)).toString() : "[]";
+            return !inactive() && Policy.id(id) ? new JSONArray(directory.episodes(id)).toString() : "[]";
         }
         @androidx.media3.common.util.UnstableApi
         @JavascriptInterface public boolean play(String id,String episode) {
-            if (!resumed || closing || !Policy.id(id) || !Policy.episode(episode)
-                    || !directory.episodes(id).contains(episode)
-                    || BundledSamples.resolve(id,episode).length==0 || !opening.compareAndSet(false,true)) return false;
-            runOnUiThread(() -> {
-                if (closing || !resumed) { opening.set(false); return; }
-                try {
-                    startActivity(new Intent(MainActivity.this,PlayerActivity.class)
-                            .putExtra("id",id).putExtra("episode",episode));
-                } catch (RuntimeException e) {
-                    opening.set(false);
-                    Toast.makeText(MainActivity.this,"播放器启动失败",Toast.LENGTH_SHORT).show();
-                }
-            });
-            return true;
+            return !inactive() && requestPlay(owner,id,episode);
         }
         @JavascriptInterface public boolean toggleFavorite(String id) {
-            return resumed && !closing && directory.contains(id) && library.toggle(id);
+            return resumed && !inactive() && directory.contains(id) && library.toggle(id);
         }
         @JavascriptInterface public boolean forgetHistory(String id,String ep) {
-            return resumed && !closing && library.forget(id,ep);
+            return resumed && !inactive() && library.forget(id,ep);
         }
         @JavascriptInterface public String settings() {
-            if (closing) return "{}";
+            if (inactive()) return "{}";
             try {
                 return new JSONObject().put("defaults",PlaybackDefaults.read(MainActivity.this).json())
                         .put("cache",clearing.get()?"busy":lastClear)
@@ -252,26 +301,29 @@ public final class MainActivity extends Activity {
                         .toString();
             } catch(JSONException bad) { return "{}"; }
         }
-        @JavascriptInterface public boolean checkUpdate() { return startCheck(); }
-        @JavascriptInterface public boolean clearCatalogCache() { return clearDiskCache(); }
+        @JavascriptInterface public boolean checkUpdate() { return !inactive() && startCheck(); }
+        @JavascriptInterface public boolean clearCatalogCache() { return !inactive() && clearDiskCache(); }
         @JavascriptInterface public boolean cycleDefault(String name) {
-            if(closing || !resumed || name==null || name.length()>7) return false;
+            if(inactive() || !resumed || name==null || name.length()>7) return false;
             PlaybackDefaults next=PlaybackDefaults.read(MainActivity.this).changed(name);
             if(next==null)return false;
             next.write(MainActivity.this);
             return true;
         }
         @JavascriptInterface public boolean refresh() {
-            return resumed && !closing && MainActivity.this.refresh(true);
+            return resumed && !inactive() && MainActivity.this.refresh(true);
         }
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         String action=KeyMap.action(event.getKeyCode());
+        if(recovery!=null && resumed && !closing && recovery.dispatch(event,action))return true;
         if (action == null || !ready || closing || web==null) return super.dispatchKeyEvent(event);
         if (KeyMap.shouldSend(event.getAction(),event.getRepeatCount(),action)) {
             // action comes only from KeyMap's fixed strings; never concatenate external content.
-            web.evaluateJavascript("window.LiteFlixTVHome.key('"+action+"')",answer -> {
+            WebView origin=web;
+            origin.evaluateJavascript("window.LiteFlixTVHome.key('"+action+"')",answer -> {
+                if(origin!=web)return;
                 if ("back".equals(action) && "false".equals(answer) && resumed && !closing) finish();
             });
         }
@@ -285,8 +337,13 @@ public final class MainActivity extends Activity {
         tell("returned");
         if (ready && android.os.SystemClock.elapsedRealtime()-lastRefreshMs>=1800000) refresh(false);
     }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if(!focused && recovery!=null)recovery.cancelPress();
+    }
     @Override protected void onPause() {
         resumed=false;
+        if(recovery!=null)recovery.cancelPress();
         if(web!=null) { web.removeCallbacks(poll); web.onPause(); }
         super.onPause();
     }
@@ -295,12 +352,8 @@ public final class MainActivity extends Activity {
         ready=false;
         worker.shutdownNow();
         releaseWorker.shutdownNow();
-        if (web!=null) {
-            web.removeJavascriptInterface("LiteFlixTV");
-            web.stopLoading();
-            web.destroy();
-            web=null;
-        }
+        recovery=null;
+        dropHome(false);
         super.onDestroy();
     }
 }
