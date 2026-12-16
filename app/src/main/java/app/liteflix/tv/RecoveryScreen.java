@@ -14,8 +14,10 @@ import android.widget.TextView;
 final class RecoveryScreen {
     interface Action {
         void retry();
+        void inspect(RecoveryScreen owner,RecoveryPanel target);
         void sample(RecoveryMenu.Sample sample);
     }
+    private volatile RecoveryPanel panel;
     private final Activity activity;
     private final Action action;
     private final RecoveryMenu menu;
@@ -41,7 +43,8 @@ final class RecoveryScreen {
         for(int n=0;n<menu.size();n++) {
             RecoveryMenu.Sample sample=menu.sample(n);
             String label=sample!=null ? sample.label :
-                    activity.getString(menu.kind(n)==RecoveryMenu.Kind.RETRY?R.string.recovery_retry:R.string.recovery_leave);
+                    activity.getString(menu.kind(n)==RecoveryMenu.Kind.RETRY?R.string.recovery_retry:
+                            menu.kind(n)==RecoveryMenu.Kind.CACHE?R.string.recovery_cache:R.string.recovery_leave);
             TextView t=add(label,30,Color.WHITE,n==0?50:14);
             t.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             t.setPadding(px(34),px(18),px(34),px(18));
@@ -85,13 +88,35 @@ final class RecoveryScreen {
     private void select(int index) {
         switch(menu.kind(index)) {
             case RETRY: action.retry(); break;
+            case CACHE:
+                menu.cancel();
+                panel=new RecoveryPanel(activity);
+                activity.setContentView(panel);
+                action.inspect(this,panel);
+                break;
             case SAMPLE: action.sample(menu.sample(index)); break;
             case EXIT: activity.finish(); break;
         }
     }
     void cancelPress(){menu.cancel();}
+    boolean accepts(RecoveryPanel expected){return panel==expected;}
+    void present(RecoveryPanel expected,RecoveryShelf rows) {
+        if(!accepts(expected))return;
+        menu.cancel();
+        expected.present(rows);
+    }
     boolean dispatch(KeyEvent e,String name){
         if(name==null)return false;
+        if(panel!=null) {
+            boolean submit="activate".equals(name);
+            if(submit&&!menu.confirm(e.getAction(),e.getRepeatCount(),e.getKeyCode(),e.isCanceled()))return true;
+            if(!submit) {
+                if(!KeyMap.shouldSend(e.getAction(),e.getRepeatCount(),name))return true;
+                menu.cancel();
+            }
+            if(!panel.input(name)){panel=null;show();}
+            return true;
+        }
         if("activate".equals(name)){
             if(menu.confirm(e.getAction(),e.getRepeatCount(),e.getKeyCode(),e.isCanceled()))select(menu.selection());
             return true;

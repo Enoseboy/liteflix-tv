@@ -1,0 +1,22 @@
+{
+  "inputSha256": "2ff095c61ad91bee9cc5fdff281ff84b68fb466a4d8df25a8933cc991629375b",
+  "schema": 1,
+  "SERIES": 713,
+  "MOVIES": 482,
+  "visibleRows": 1273,
+  "LIVE": 78,
+  "hostModelOnly": true,
+  "pages": 213,
+  "FAVORITES": 0,
+  "detailBackPairs": 1273,
+  "androidDisplayTest": false,
+  "inputRows": 1273,
+  "HISTORY": 0,
+  "build": "B17",
+  "apkSha256": "13b66d4d1e23e509cbf4202dc22d3133402f34be936fd11e68676eb6efc8c16b",
+  "fetchGuard": "application fetcher throws on every call, applied to synthetic expired + absent cache only",
+  "callsInExpiredCacheTest": 0,
+  "callsInEmptyCacheTest": 0,
+  "originalCacheFilesUnchanged": true,
+  "hardwareVerified": false
+}

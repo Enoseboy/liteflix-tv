@@ -51,11 +51,16 @@ final class Directory {
         // Both parts were independently JSON encoded. No JS string concatenation or HTML rendering.
         return json.substring(0,json.length()-1)+","+ext.toString().substring(1);
     }
+    private CatalogRepository cache() {
+        if(source==null)source=CatalogRepository.open(root);
+        return source;
+    }
     void open() {
-        if(source==null) {
-            source=CatalogRepository.open(root);
-            publish(source.snapshot());
-        }
+        if(current.state==null)publish(cache().snapshot());
+    }
+    /** Worker only. No refresh(), route resolution or publishing to the WebView. */
+    RecoveryShelf inspectCache(JSONObject records) throws JSONException {
+        return RecoveryShelf.from(cache().snapshot(),records);
     }
     boolean evictDiskOnly() {
         open();

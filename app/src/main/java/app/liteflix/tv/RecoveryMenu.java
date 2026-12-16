@@ -2,7 +2,7 @@ package app.liteflix.tv;
 
 /** Deterministic D-pad model for the WebView-independent recovery surface. */
 final class RecoveryMenu {
-    enum Kind { SAMPLE, RETRY, EXIT }
+    enum Kind { SAMPLE, RETRY, CACHE, EXIT }
     static final class Sample {
         final String id,episode,label;
         Sample(String id,String episode,String label) {
@@ -27,7 +27,7 @@ final class RecoveryMenu {
         this.samples=samples.clone();
         for(Sample s:this.samples) if(s==null)throw new IllegalArgumentException("missing sample");
     }
-    int size(){return samples.length+2;}
+    int size(){return samples.length+3;}
     int selection(){return index;}
     boolean move(String action) {
         cancel();
@@ -39,6 +39,6 @@ final class RecoveryMenu {
     Sample sample(int n){return n>=0 && n<samples.length ? samples[n] : null;}
     Kind kind(int n) {
         if(n<0||n>=size())throw new IndexOutOfBoundsException("not a recovery option");
-        return n<samples.length ? Kind.SAMPLE : n==samples.length ? Kind.RETRY : Kind.EXIT;
+        return n<samples.length ? Kind.SAMPLE : n==samples.length ? Kind.RETRY : n==samples.length+1 ? Kind.CACHE : Kind.EXIT;
     }
 }

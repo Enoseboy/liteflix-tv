@@ -6,14 +6,14 @@ import static org.junit.Assert.*;
 public final class RecoveryMenuTest {
     @Test public void productionStyleHasNoImplicitSample() {
         RecoveryMenu m=new RecoveryMenu(new RecoveryMenu.Sample[0]);
-        assertEquals(2,m.size()); assertEquals(RecoveryMenu.Kind.RETRY,m.kind(0));
-        assertEquals(RecoveryMenu.Kind.EXIT,m.kind(1)); assertNull(m.sample(0));
-        assertFalse(m.move("up")); assertTrue(m.move("down")); assertFalse(m.move("down"));
+        assertEquals(3,m.size()); assertEquals(RecoveryMenu.Kind.RETRY,m.kind(0));
+        assertEquals(RecoveryMenu.Kind.CACHE,m.kind(1)); assertEquals(RecoveryMenu.Kind.EXIT,m.kind(2)); assertNull(m.sample(0));
+        assertFalse(m.move("up")); assertTrue(m.move("down")); assertTrue(m.move("down")); assertFalse(m.move("down"));
         assertEquals(RecoveryMenu.Kind.EXIT,m.kind(m.selection()));
     }
     @Test public void debugLabelsMatchResolvableBundledEpisodes() {
         RecoveryMenu m=new RecoveryMenu(BundledSamples.recovery());
-        assertEquals(4,m.size()); assertEquals("s1:e2",m.sample(0).episode);
+        assertEquals(5,m.size()); assertEquals("s1:e2",m.sample(0).episode);
         assertEquals("s1:e1",m.sample(1).episode);
         for(int i=0;i<2;i++) {
             RecoveryMenu.Sample s=m.sample(i);
@@ -27,8 +27,9 @@ public final class RecoveryMenuTest {
     @Test public void directionalFocusDoesNotWrapOrAdvanceOnActivation() {
         RecoveryMenu m=new RecoveryMenu(BundledSamples.recovery());
         assertFalse(m.move("up")); assertFalse(m.move("activate")); assertFalse(m.move("right"));
-        assertEquals(0,m.selection()); for(int i=0;i<3;i++)assertTrue(m.move("down"));
-        assertFalse(m.move("down")); assertEquals(3,m.selection()); assertTrue(m.move("up"));
+        assertEquals(0,m.selection()); for(int i=0;i<4;i++)assertTrue(m.move("down"));
+        assertFalse(m.move("down")); assertEquals(4,m.selection()); assertTrue(m.move("up"));
+        assertEquals(RecoveryMenu.Kind.CACHE,m.kind(m.selection())); assertTrue(m.move("up"));
         assertEquals(RecoveryMenu.Kind.RETRY,m.kind(m.selection()));
         assertFalse(KeyMap.shouldSend(0,1,"activate")); assertFalse(KeyMap.shouldSend(1,0,"activate"));
     }

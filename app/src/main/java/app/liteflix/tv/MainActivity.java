@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** A single trusted packaged HTTPS origin; no proxy, no disk URL and no external Intent routing. */
 public final class MainActivity extends Activity {
     private volatile WebView web;
-    private RecoveryScreen recovery;
+    private volatile RecoveryScreen recovery;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable startupTimeout=() -> {
         if (!this.closing && !this.ready && this.web!=null) failurePage(R.string.recovery_timeout,false);
@@ -94,6 +94,23 @@ public final class MainActivity extends Activity {
         if(closing || isFinishing())return;
         trace(rendererGone?"recovery-renderer":reason==R.string.recovery_timeout?"recovery-timeout":"recovery-webview");
         recovery=new RecoveryScreen(this,reason,BundledSamples.recovery(),new RecoveryScreen.Action(){
+            @Override public void inspect(RecoveryScreen owner,RecoveryPanel target) {
+                if(!resumed||closing||owner!=recovery||!owner.accepts(target))return;
+                try {
+                    worker.execute(() -> {
+                        if(closing||recovery!=owner||!owner.accepts(target))return;
+                        RecoveryShelf state;
+                        try { state=directory.inspectCache(library.snapshot()); }
+                        catch(RuntimeException|JSONException unreadable){ state=RecoveryShelf.unavailable(); }
+                        final RecoveryShelf result=state;
+                        runOnUiThread(() -> {
+                            if(!closing&&!isFinishing()&&recovery==owner)owner.present(target,result);
+                        });
+                    });
+                } catch(java.util.concurrent.RejectedExecutionException stopped) {
+                    if(!closing&&recovery==owner)owner.present(target,RecoveryShelf.unavailable());
+                }
+            }
             @Override public void retry(){ if(resumed && !closing)tryHome(); }
             @androidx.media3.common.util.UnstableApi
             @Override public void sample(RecoveryMenu.Sample entry) {
