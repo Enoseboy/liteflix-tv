@@ -190,3 +190,57 @@ test('official viewer is unexported, isolated and cannot execute scripts or brea
   assert.doesNotMatch(main,/openOfficialPage\(String (url|uri|host|address)/);
   assert.match(main,/directory\.officialPage\(id\)==null/);
 });
+
+test('within-section search is an allow-list, respects active filters, and never widens an empty scope',()=>{
+  const d=catalog();
+  d.sections={englishAnimation:{ids:['m:a','live:z','m:sample','m:c','m:c'],state:'ready'}};
+  const t=M.parseData(d);
+  assert.deepEqual(M.scopeItems(t,'englishAnimation').map(x=>x.id),['m:a','m:c']);
+  assert.deepEqual(M.search(M.scopeItems(t,'englishAnimation'),'动画').map(x=>x.id),['m:a']);
+  assert.deepEqual(M.scopeItems(t,'series',{year:'2026',country:'US'}).map(x=>x.id),['m:b','m:d']);
+  assert.deepEqual(M.scopeItems(t,'movies',{country:'CN'}),[]);
+  assert.deepEqual(M.scopeItems(t,'children'),[]);
+  assert.deepEqual(M.scopeItems(t,'__proto__'),[]);
+  assert.equal(M.scopeItems(t,'all').length,4);
+  assert.equal(M.scopeItems(t,'').length,6);
+});
+test('detail metadata exposes only the narrow display contract, audio labels never set original language',()=>{
+  const d=catalog();
+  d.items[0].metadata={genres:['animation','动画',3],sourceTypes:['欧美动漫','HTTPS://bad.example'],
+    langs:['英语','英语','<b>'],audience:'家庭',raw:'do not display'};
+  d.items[1].metadata={originalLanguage:'en',audience:'youth'};
+  d.items[5].metadata={originalLanguage:'en',audience:'children'};
+  d.discovery.metadata={contract:'classification',version:'2026.12.16.1200',state:'partial',
+    ignoredMeta:true,records:2,invalidCount:1,source:'private'};
+  const model=M.parseData(d);
+  assert.deepEqual(model.data[0].metadata,{genres:['animation'],sourceTypes:['欧美动漫'],langs:['英语'],
+    originalLanguage:'',audience:''});
+  assert.equal(model.data[1].metadata.originalLanguage,'en');
+  assert.equal(model.data[1].metadata.audience,'youth');
+  assert.equal(model.data[5].metadata.originalLanguage,'');
+  assert.deepEqual(model.discovery.metadata,{contract:'classification',version:'2026.12.16.1200',
+    state:'partial',ignoredMeta:true,records:2,invalidCount:1});
+  assert.equal(model.sections.animation.state,'unclassified');
+});
+test('invalid metadata cannot masquerade as accepted, and global detail ids remain stable',()=>{
+  const d=catalog();
+  d.items[0].metadata={originalLanguage:['en'],langs:'英语',genres:false,audience:['children']};
+  d.discovery.metadata={contract:'other',version:'https://invalid.example',state:'success',records:'7'};
+  const t=M.parseData(d);
+  assert.equal(t.discovery.metadata.version,'');assert.equal(t.discovery.metadata.state,'missing');
+  assert.equal(t.discovery.metadata.contract,'none');assert.equal(t.discovery.metadata.records,0);
+  assert.equal(t.data[0].metadata.originalLanguage,'');assert.deepEqual(t.data[0].metadata.langs,[]);
+  assert.equal(t.data[0].metadata.audience,'');assert.equal(t.data[0].id,'m:a');
+});
+
+test('only a native debug binding can report an episode-specific local backup, not CMS counts or page rows',()=>{
+  const d=catalog();
+  for(const item of d.items){item.sample=true;item.boundRoutes={'s1:e1':2,'s1:e2':'8','s1:e3':-1};}
+  const t=M.parseData(d);
+  assert.equal(M.routeCount(t.map.get('m:sample'),'s1:e1'),2);
+  assert.equal(M.routeCount(t.map.get('m:sample'),'s1:e2'),0);
+  assert.equal(M.routeCount(t.map.get('m:sample'),'s1:e3'),0);
+  assert.equal(M.routeCount(t.map.get('m:a'),'s1:e1'),0);
+  assert.equal(M.routeCount(t.map.get('live:z'),'s1:e1'),0);
+  assert.equal(M.routeCount(t.map.get('m:sample'),'constructor'),0);
+});

@@ -33,10 +33,9 @@ final class CatalogDiscovery {
     }
 
     private static Truth answer(boolean yes) { return yes?Truth.YES:Truth.NO; }
-    private static Truth genre(Proof g,String target) {
-        if (g==null) return Truth.UNKNOWN;
-        if (g.values.contains(target)) return Truth.YES;
-        return g.complete?Truth.NO:Truth.UNKNOWN;
+    private static Truth genre(Facts f,String target) {
+        if(f.has(target))return Truth.YES;
+        return f.genres!=null&&f.genres.complete?Truth.NO:Truth.UNKNOWN;
     }
     private static Truth english(Proof l) { return l==null?Truth.UNKNOWN:answer(l.value.equals("en")); }
     private static Truth audience(Proof a,String target) { return a==null?Truth.UNKNOWN:answer(a.value.equals(target)); }
@@ -51,12 +50,37 @@ final class CatalogDiscovery {
             case SERIES: return answer(item.type.equals("series"));
             case YOUTH: return audience(facts.audience,"youth");
             case CHILDREN: return audience(facts.audience,"children");
-            case ANIM: return genre(facts.genres,"animation");
-            case DOC: return genre(facts.genres,"documentary");
-            case EN_ANIM: return and(genre(facts.genres,"animation"),english(facts.language));
-            case EN_DOC: return and(genre(facts.genres,"documentary"),english(facts.language));
+            case ANIM: return genre(facts,"animation");
+            case DOC: return genre(facts,"documentary");
+            case EN_ANIM: return and(genre(facts,"animation"),english(facts.language));
+            case EN_DOC: return and(genre(facts,"documentary"),english(facts.language));
             default: throw new AssertionError("unknown section");
         }
+    }
+
+    /** Snapshot order, no cross-catalog query, case-sensitive slugs and explicit language only. */
+    static List<String> select(CatalogData cat,String section,String tag,String originalLanguage,
+                               String year,String region) {
+        if(cat==null || section==null || tag==null || originalLanguage==null || year==null || region==null)
+            return Collections.emptyList();
+        if(!(year.isEmpty() || year.matches("[0-9]{4}")) ||
+            !(region.isEmpty() || region.matches("[A-Z]{2}")) ||
+            !(originalLanguage.isEmpty() || originalLanguage.matches("[a-z]{2}")) ||
+            !(tag.isEmpty() || tag.matches("[a-z-]{1,24}")))return Collections.emptyList();
+        Section filter=null;
+        for(Section candidate:Section.values())if(candidate.id.equals(section)){filter=candidate;break;}
+        if(filter==null&&!"all".equals(section))return Collections.emptyList();
+        List<String> results=new ArrayList<>();
+        for(Item it:cat.items.values()){
+            Facts f=it.facts;
+            if(filter!=null&&classify(filter,it,f)!=Truth.YES)continue;
+            if(!tag.isEmpty()&&!f.has(tag))continue;
+            if(!originalLanguage.isEmpty()&&(f.language==null||!originalLanguage.equals(f.language.value)))continue;
+            if(!region.isEmpty()&&!region.equals(it.country))continue;
+            if(!year.isEmpty()&&!it.date.startsWith(year+"-"))continue;
+            results.add(it.id);
+        }
+        return Collections.unmodifiableList(results);
     }
 
     static JSONObject sections(CatalogData cat,String status) throws JSONException {
@@ -68,7 +92,7 @@ final class CatalogDiscovery {
             String state=status;
             if (cat!=null) {
                 for(Item it:cat.items.values()) {
-                    Truth verdict=classify(kind,it,cat.classification.facts(it.id));
+                    Truth verdict=classify(kind,it,it.facts);
                     if (verdict!=Truth.UNKNOWN) known++;
                     if (verdict==Truth.YES) ids.put(it.id);
                 }

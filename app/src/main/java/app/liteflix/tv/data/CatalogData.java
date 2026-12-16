@@ -85,14 +85,14 @@ final class CatalogData {
             calendar = references(root.getJSONArray("calendar"),known);
             Set<String> ordered = new LinkedHashSet<>(calendar);
             ordered.addAll(known);
+            classification=Classification.parse(root,version,known,disk);
             int totalEpisodes = 0;
             for (String id : ordered) {
-                Item item = Item.media(id,raw.getJSONArray(id));
+                Item item = Item.media(id,raw.getJSONArray(id),classification.facts(id));
                 items.put(id,item);
                 for (int count : item.seasons) totalEpisodes += count;
                 check(totalEpisodes <= 250000);
             }
-            classification = Classification.parse(root.opt("classification"), version, known, disk);
             Set<String> used = new HashSet<>();
             rails = parseRails(root.getJSONArray("rails"),known,used);
             check(!rails.isEmpty());
@@ -265,7 +265,9 @@ final class CatalogData {
         private final int[] seasons;
         private final double rating;
 
-        private Item(String id, JSONArray tuple) throws JSONException {
+        final Classification.Facts facts;
+        private Item(String id, JSONArray tuple, Classification.Facts facts) throws JSONException {
+            this.facts=facts;
             check(tuple.length() == 10);
             String rawType = Wire.text(tuple.get(0),8,false);
             check("movie".equals(rawType) || "tv".equals(rawType));
@@ -308,12 +310,15 @@ final class CatalogData {
         private Item(String id, String name, String group, String kind, String url, boolean guarded, int fail) {
             this.id = id; this.title = name; this.genre = group; this.kind = kind;
             this.candidate = url; this.restricted = guarded; this.fail = fail;
+            facts=Classification.UNKNOWN;
             type = "live"; seasons = new int[] {1};
             country = date = summary = poster = backdrop = spec = "";
             rating = 0;
         }
 
-        static Item media(String id, JSONArray tuple) throws JSONException { return new Item(id,tuple); }
+        static Item media(String id, JSONArray tuple,Classification.Facts facts) throws JSONException {
+            return new Item(id,tuple,facts);
+        }
         static Item channel(String id, String name, String group, String kind, String url, boolean guarded, int fail) {
             return new Item(id,name,group,kind,url,guarded,fail);
         }
@@ -349,6 +354,7 @@ final class CatalogData {
                     .put("summary",summary).put("seasonCounts",seasonCounts)
                     .put("hasPoster",!poster.isEmpty()).put("hasBackdrop",!backdrop.isEmpty());
             if (full) json.put("episodes",new JSONArray(episodes()));
+            if(facts.any())json.put("metadata",facts.display());
             if ("live".equals(type)) {
                 json.put("routeKind",kind).put("restricted",restricted).put("fail",fail);
                 if (OfficialPage.resolve(this)!=null) json.put("officialPage",true);

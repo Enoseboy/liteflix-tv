@@ -196,7 +196,6 @@ button:focus,input:focus{outline:calc(3 * var(--u)) solid var(--amber);outline-o
 .chip-track{display:flex;align-items:center;min-width:0;max-width:100%;overflow-x:auto;gap:calc(16 * var(--u));padding:calc(9 * var(--u));margin:0 0 calc(9 * var(--u));scrollbar-width:none}
 .chip-track::-webkit-scrollbar{display:none}
 .chip-track[data-rail=aggregate] .chip,.chip-track[data-rail=zones] .chip{min-width:calc(162 * var(--u));font-size:calc(26 * var(--u));font-weight:650}
-.chip-track[data-rail=discovery]{border-top:calc(1 * var(--u)) solid #24364b;padding-top:calc(21 * var(--u))}
 .chip-track[data-rail=days] .chip,.chip-track[data-rail=months] .chip,.chip-track[data-rail=years] .chip{font-size:calc(21 * var(--u));min-height:calc(47 * var(--u));padding-inline:calc(21 * var(--u))}
 .chip[aria-pressed=true]{background:#173c40;border-color:#287367;color:#b6f9e7}
 .chip:focus,.mine-button:focus,.global-search:focus{color:#081c24;background:#c2f7ed;border-color:transparent}
@@ -210,3 +209,17 @@ button:focus,input:focus{outline:calc(3 * var(--u)) solid var(--amber);outline-o
 .chip-track+.paged,.chip-track+.library-empty{margin-top:calc(20 * var(--u))}
 .rank-number{position:absolute;top:calc(12 * var(--u));right:calc(12 * var(--u));padding:calc(4 * var(--u)) calc(12 * var(--u));
   border-radius:calc(10 * var(--u));background:#101925e6;font-size:calc(23 * var(--u));line-height:1.18;font-style:normal;color:#ffdc8a;font-variant-numeric:tabular-nums}
+
+.local-search{background:#122f33;border-color:#395d61;color:#b2eee7}
+.scope-note{color:#b9ebe0!important}
+.classification-note{margin:calc(21 * var(--u)) 0;padding:calc(19 * var(--u)) calc(25 * var(--u));
+  border-left:calc(4 * var(--u)) solid #6ac7ba;background:#132334;border-radius:calc(8 * var(--u));
+  font-size:calc(21 * var(--u));line-height:1.55;color:#b8cddd}
+.classification-note h3{display:inline-block;font-size:calc(21 * var(--u));color:#dbecee;margin:0 calc(30 * var(--u)) 0 0}
+.classification-note p{margin:calc(5 * var(--u)) 0 0}
+.detail-facts{font-size:calc(21 * var(--u));line-height:1.45;color:#b5d6e2;overflow-wrap:anywhere;
+  margin:calc(-8 * var(--u)) 0 calc(17 * var(--u))}
+.detail-facts small{display:block;color:#a1b7cc;font-size:calc(19 * var(--u))}
+.pagehead h1{display:inline-block}
+.rule-badge{display:inline-block;color:#a9c5da;font-size:calc(20 * var(--u));margin-left:calc(25 * var(--u));
+  line-height:1.4;overflow-wrap:anywhere;max-width:100%}

@@ -309,4 +309,137 @@ public final class CatalogDiscoveryTest {
             assertEquals("error",failed.getJSONObject("discovery").getString("state"));
         } finally { TimeZone.setDefault(previous); }
     }
+
+    private static JSONObject metaRow(String id,String tag,String original,String audience) throws Exception {
+        JSONObject sources=new JSONObject().put("tmdb",proof("tmdb",id))
+                .put("publisher",proof("publisher",id).put("policy","publisher-target-audience-v1")
+                        .put("basis","explicit-target-audience"))
+                .put("cms",new JSONObject().put("provider","cms").put("issuer","fixture-site").put("itemId",id)
+                        .put("evidenceId","cms:fixture-site:"+id+".item1").put("asOf","2026-12-16"));
+        JSONObject item=new JSONObject().put("provenance",sources);
+        if(tag!=null)item.put("genres",new JSONArray().put(tag));
+        if(original!=null)item.put("original_language",original);
+        if(audience!=null)item.put("audience",new JSONArray().put(audience));
+        return item;
+    }
+    private static JSONObject status(JSONObject dto)throws Exception {
+        return dto.getJSONObject("discovery").getJSONObject("metadata");
+    }
+    private static JSONObject detail(JSONObject dto,String id)throws Exception {
+        JSONArray rows=dto.getJSONArray("items");
+        for(int i=0;i<rows.length();i++)if(id.equals(rows.getJSONObject(i).getString("id")))
+            return rows.getJSONObject(i);
+        throw new AssertionError(id);
+    }
+    private void withMeta(JSONObject items)throws Exception {
+        raw.put("meta",new JSONObject().put("version",raw.getString("version")).put("items",items));
+    }
+
+    @Test public void sameVersionAlternateMapProjectsAuditedTagsAndStableQueries() throws Exception {
+        withMeta(new JSONObject()
+            .put("tv:10",metaRow("tv:10","动画","en","儿童").put("langs",new JSONArray().put("汉语")))
+            .put("movie:10",metaRow("movie:10","纪录片","en","少儿"))
+            .put("tv:11",metaRow("tv:11",null,"en",null).put("source_types",new JSONArray().put("欧美动漫"))));
+        CatalogRepository.Snapshot snap=repo.refresh(false);
+        JSONObject dto=snap.toCompactJson();
+        assertEquals("available",status(dto).getString("state"));
+        assertEquals("meta",status(dto).getString("contract"));
+        assertFalse(status(dto).getBoolean("ignoredMeta"));
+        assertEquals(raw.getString("version"),status(dto).getString("version"));
+        assertEquals(List.of("movie:10"),ids(dto,"englishDocumentary"));
+        assertEquals(List.of("tv:11","tv:10"),ids(dto,"englishAnimation"));
+        assertEquals(List.of("movie:10"),ids(dto,"youth"));
+        assertEquals(List.of("tv:10"),ids(dto,"children"));
+        assertEquals(List.of("tv:10"),snap.catalogIds("series","animation","en","2026","US"));
+        assertEquals(List.of("tv:11"),snap.catalogIds("all","animation","en","2027","US"));
+        assertEquals(ids(dto,"movies"),snap.catalogIds("movies","","","",""));
+        assertTrue(snap.catalogIds("all","animation","en","2026","CN").isEmpty());
+        assertTrue(snap.catalogIds("bad","","","","").isEmpty());
+        assertTrue(snap.catalogIds("all","","EN","","").isEmpty());
+        assertTrue(snap.catalogIds("all","","","202","").isEmpty());
+        assertTrue(snap.catalogIds("all",null,"","","").isEmpty());
+        JSONObject card=detail(dto,"tv:10").getJSONObject("metadata");
+        assertEquals("children",card.getString("audience"));
+        assertEquals("en",card.getString("originalLanguage"));
+        assertEquals("汉语",card.getJSONArray("langs").getString(0));
+        assertEquals("欧美动漫",detail(dto,"tv:11").getJSONObject("metadata").getJSONArray("sourceTypes").getString(0));
+        assertFalse(dto.toString().contains("fixture-site"));
+        offline=true;
+        JSONObject cold=open().snapshot().toCompactJson();
+        assertEquals("meta",status(cold).getString("contract"));
+        assertEquals(ids(dto,"englishAnimation"),ids(cold,"englishAnimation"));
+        assertEquals("汉语",detail(cold,"tv:10").getJSONObject("metadata").getJSONArray("langs").getString(0));
+    }
+    @Test public void inlineMapNeedsTypedIdentityAndProvenanceAndNeverPromotesDubLabels() throws Exception {
+        raw.put("metaVersion",raw.getString("version")).put("meta",new JSONObject()
+            .put("10",metaRow("tv:10","动画","en","儿童"))
+            .put("tv:10",metaRow("movie:10","动画","en","儿童"))
+            .put("movie:10",metaRow("movie:10","家庭",null,null).put("langs",new JSONArray().put("英语"))
+                    .put("vod_lang","英语").put("source_types",new JSONArray().put("纪录片")))
+            .put("tv:11",new JSONObject().put("genres",new JSONArray().put("动画")).put("original_language","en"))
+            .put("tv:13",metaRow("tv:13","儿童",null,null).put("audience",new JSONArray().put("少儿").put("儿童")))
+            .put("movie:15",metaRow("movie:15","drama",null,null).put("genres_complete",true)
+                    .put("source_types",new JSONArray().put("欧美动漫"))));
+        JSONObject dto=repo.refresh(false).toCompactJson();
+        assertEquals("partial",status(dto).getString("state"));
+        assertEquals(List.of("movie:10"),ids(dto,"documentary"));
+        for(String key:List.of("animation","englishDocumentary","englishAnimation","children","youth"))
+            assertTrue(key,ids(dto,key).isEmpty());
+        assertFalse(detail(dto,"tv:10").has("metadata"));
+        assertFalse(detail(dto,"movie:10").getJSONObject("metadata").has("originalLanguage"));
+    }
+    @Test public void unversionedAlternateMapIsNeverBorrowedFromCatalog() throws Exception {
+        raw.put("meta",new JSONObject().put("tv:10",metaRow("tv:10","动画","en","儿童")));
+        JSONObject dto=repo.refresh(false).toCompactJson();
+        assertEquals("invalid",status(dto).getString("state"));
+        assertEquals(7,dto.getJSONArray("items").length());
+        assertTrue(ids(dto,"animation").isEmpty());
+        assertEquals("meta",status(open().snapshot().toCompactJson()).getString("contract"));
+    }
+    @Test public void mismatchOrAmbiguousVersionsDoNotPoisonTheUnderlyingTitles() throws Exception {
+        withMeta(new JSONObject().put("tv:10",metaRow("tv:10","动画","en","儿童")));
+        raw.put("metaVersion","2026.12.16.1240");
+        JSONObject dto=repo.refresh(false).toCompactJson();
+        assertEquals("invalid",status(dto).getString("state"));
+        assertEquals(7,dto.getJSONArray("items").length());
+        assertTrue(ids(dto,"animation").isEmpty());
+    }
+    @Test public void canonicalMapWinsWithoutMergingEvenIfAlternateAppearsMoreComplete() throws Exception {
+        withMeta(new JSONObject().put("tv:10",metaRow("tv:10","动画","en","儿童")));
+        genre("tv:10","documentary");
+        JSONObject c=raw.getJSONObject("classification");
+        c.put("version",c.remove("catalogVersion"));
+        JSONObject dto=repo.refresh(false).toCompactJson();
+        assertTrue(status(dto).getBoolean("ignoredMeta"));
+        assertEquals("classification",status(dto).getString("contract"));
+        assertEquals(List.of("tv:10"),ids(dto,"documentary"));
+        for(String key:List.of("children","animation","englishDocumentary"))assertTrue(ids(dto,key).isEmpty());
+        assertTrue(status(open().snapshot().toCompactJson()).getBoolean("ignoredMeta"));
+    }
+    @Test public void brokenCanonicalDoesNotSilentlyFallBackToAnotherMap() throws Exception {
+        withMeta(new JSONObject().put("tv:10",metaRow("tv:10","动画","en","儿童")));
+        genre("tv:10","documentary");
+        raw.getJSONObject("classification").put("version","2026.12.16.1223");
+        JSONObject dto=repo.refresh(false).toCompactJson();
+        assertTrue(status(dto).getBoolean("ignoredMeta"));
+        assertEquals("invalid",status(dto).getString("state"));
+        assertTrue(ids(dto,"animation").isEmpty());
+        assertTrue(ids(dto,"documentary").isEmpty());
+        assertTrue(status(open().snapshot().toCompactJson()).getBoolean("ignoredMeta"));
+    }
+    @Test public void malformedArraysRejectOnlyTheirOwnFactsAndNeverEchoPayloads() throws Exception {
+        withMeta(new JSONObject()
+                .put("tv:10",metaRow("tv:10","动画","en","儿童").put("genres",new JSONObject())
+                .put("langs",new JSONArray().put("https://example.invalid/bad"))
+                .put("source_types","欧美动漫").put("audience",new JSONArray().put("Children")))
+                .put("tv:13",metaRow("tv:13","纪录片","en","儿童").put("original_language",new JSONArray().put("en"))));
+        JSONObject dto=repo.refresh(false).toCompactJson();
+        assertEquals("partial",status(dto).getString("state"));
+        assertEquals(List.of("tv:13"),ids(dto,"children"));
+        assertEquals(List.of("tv:13"),ids(dto,"documentary"));
+        assertTrue(ids(dto,"englishDocumentary").isEmpty());
+        assertTrue(ids(dto,"animation").isEmpty());
+        assertEquals("en",detail(dto,"tv:10").getJSONObject("metadata").getString("originalLanguage"));
+        assertFalse(dto.toString().contains("example.invalid"));
+    }
 }

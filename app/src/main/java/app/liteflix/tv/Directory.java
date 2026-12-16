@@ -74,6 +74,7 @@ final class Directory {
             if (state!=null && doc.getJSONArray("items").length()>0 && Build.VERSION.SDK_INT>=29)
                 Han.addIndex(doc);
             BundledSamples.augment(doc);
+            RouteInventory.addCounts(doc);
             current=new Published(state,doc.toString());
         } catch (JSONException invalid) {
             if (current==null) current=new Published(null,"{\"schema\":1,\"items\":[]}");

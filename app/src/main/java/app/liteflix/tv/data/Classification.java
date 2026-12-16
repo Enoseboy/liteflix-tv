@@ -29,13 +29,33 @@ final class Classification {
     private static final String TARGET_POLICY = "publisher-target-audience-v1";
 
     static final class Facts {
-        final Proof genres, language, audience;
-        Facts(Proof genres,Proof language,Proof audience) {
+        final Proof genres, language, audience, sourceTypes, audioLabels;
+        private final Set<String> tags;
+        Facts(Proof genres,Proof language,Proof audience,Proof sources,Proof labels) {
             this.genres=genres; this.language=language; this.audience=audience;
+            sourceTypes=sources; audioLabels=labels;
+            Set<String> all=new java.util.TreeSet<>();
+            if(genres!=null)all.addAll(genres.values);
+            // A complete, explicit TMDB list takes precedence over secondary CMS categories.
+            if(sources!=null && (genres==null || !genres.complete))for(String type:sources.values) {
+                String tag=MetadataAdapter.trustedCategory(type);
+                if(tag!=null)all.add(tag);
+            }
+            tags=Collections.unmodifiableSet(all);
         }
-        boolean any() { return genres != null || language != null || audience != null; }
+        boolean any() { return genres!=null || language!=null || audience!=null || sourceTypes!=null || audioLabels!=null; }
+        boolean has(String tag){return tags.contains(tag);}
+        JSONObject display() throws JSONException {
+            JSONObject out=new JSONObject();
+            if(!tags.isEmpty())out.put("genres",new JSONArray(tags));
+            if(language!=null)out.put("originalLanguage",language.value);
+            if(audience!=null)out.put("audience",audience.value);
+            if(sourceTypes!=null)out.put("sourceTypes",new JSONArray(sourceTypes.values));
+            if(audioLabels!=null)out.put("langs",new JSONArray(audioLabels.values));
+            return out;
+        }
     }
-    private static final Facts UNKNOWN = new Facts(null,null,null);
+    static final Facts UNKNOWN = new Facts(null,null,null,null,null);
 
     static final class Proof {
         final String provider, issuer, itemId, evidenceId, asOf, value;
@@ -50,22 +70,26 @@ final class Classification {
             JSONObject f = new JSONObject().put("provider",provider).put("itemId",itemId)
                     .put("evidenceId",evidenceId).put("asOf",asOf);
             if ("genres".equals(field)) return f.put("values",new JSONArray(values)).put("complete",complete);
+            if ("cms".equals(provider))return f.put("issuer",issuer).put("values",new JSONArray(values));
             if ("audience".equals(field)) f.put("issuer",issuer).put("policy",TARGET_POLICY).put("basis","explicit-target-audience");
             return f.put("value",value);
         }
     }
 
-    final String version, state;
+    final String version, state, contract;
     final int invalidCount;
+    final boolean ignoredMeta;
     private final Map<String,Facts> records;
 
-    private Classification(String version,String state,int invalidCount,Map<String,Facts> records) {
+    private Classification(String version,String state,int invalidCount,Map<String,Facts> records,
+                           String contract,boolean ignoredMeta) {
         this.version=version; this.state=state; this.invalidCount=invalidCount;
         this.records=Collections.unmodifiableMap(records);
+        this.contract=contract; this.ignoredMeta=ignoredMeta;
     }
 
     static Classification missing(String version) {
-        return new Classification(version,"missing",0,Collections.emptyMap());
+        return new Classification(version,"missing",0,Collections.emptyMap(),"none",false);
     }
 
     Facts facts(String id) {
@@ -74,20 +98,31 @@ final class Classification {
     }
 
     JSONObject status() throws JSONException {
-        return new JSONObject().put("state",state).put("records",records.size()).put("invalidCount",invalidCount);
+        return new JSONObject().put("state",state).put("records",records.size()).put("invalidCount",invalidCount)
+                .put("version",version).put("contract",contract).put("ignoredMeta",ignoredMeta);
     }
 
-    static Classification parse(Object raw,String version,Set<String> known,boolean cache) {
-        if (raw == null) return missing(version);
+    static Classification parse(JSONObject root,String version,Set<String> known,boolean cache) {
+        boolean canonical=root.has("classification");
+        boolean meta=root.has("meta");
+        if(!canonical&&!meta)return missing(version);
+        String contract=canonical?"classification":"meta";
+        boolean ignored=canonical&&meta;
         try {
-            check(raw instanceof JSONObject);
-            JSONObject group = (JSONObject) raw;
+            // Never merge two competing maps, even if one is malformed.
+            JSONObject group=canonical?root.getJSONObject("classification"):MetadataAdapter.convert(root,version);
+            if(cache) {
+                if("meta".equals(group.optString("_origin")))contract="meta";
+                ignored=ignored||group.optBoolean("_ignoredMeta",false);
+            }
             check(Wire.integer(group.get("schema"),1,1)==1);
-            check(version.equals(Wire.version(group.get("catalogVersion"))));
+            check(group.has("catalogVersion") || group.has("version"));
+            if(group.has("catalogVersion"))check(version.equals(Wire.version(group.get("catalogVersion"))));
+            if(group.has("version"))check(version.equals(Wire.version(group.get("version"))));
             JSONObject items = group.getJSONObject("items");
             check(items.length() <= 8000);
-            int bad = cache && group.has("_invalid")
-                    ? Wire.integer(group.get("_invalid"),0,32000) : 0;
+            int bad = (cache||!canonical) && group.has("_invalid")
+                    ? Wire.integer(group.get("_invalid"),0,80000) : 0;
             Map<String,Facts> accepted = new HashMap<>();
             for(Iterator<?> it=items.keys(); it.hasNext();) {
                 String id=(String)it.next();
@@ -106,7 +141,11 @@ final class Classification {
                     a=read(item.opt("audience"),id,"audience");
                     if (a==null) bad++;
                 }
-                Facts facts=new Facts(g,l,a);
+                Proof types=read(item.opt("sourceTypes"),id,"sourceTypes");
+                Proof langs=read(item.opt("langs"),id,"langs");
+                if(item.has("sourceTypes") && types==null)bad++;
+                if(item.has("langs") && langs==null)bad++;
+                Facts facts=new Facts(g,l,a,types,langs);
                 if (facts.any()) accepted.put(id,facts);
             }
             Map<String,Facts> ordered=new LinkedHashMap<>();
@@ -114,9 +153,9 @@ final class Classification {
                 Facts row=accepted.get(id);
                 if (row!=null) ordered.put(id,row);
             }
-            return new Classification(version,bad==0?"available":"partial",bad,ordered);
+            return new Classification(version,bad==0?"available":"partial",bad,ordered,contract,ignored);
         } catch (JSONException | IllegalArgumentException invalid) {
-            return new Classification(version,"invalid",1,Collections.emptyMap());
+            return new Classification(version,"invalid",1,Collections.emptyMap(),contract,ignored);
         }
     }
 
@@ -125,10 +164,11 @@ final class Classification {
         JSONObject raw=(JSONObject)object;
         try {
             String provider=Wire.id(raw.get("provider"));
-            check((field.equals("audience")?"publisher":"tmdb").equals(provider));
+            boolean cms="sourceTypes".equals(field)||"langs".equals(field);
+            check((cms?"cms":field.equals("audience")?"publisher":"tmdb").equals(provider));
             check(Wire.id(raw.get("itemId")).equals(id));
             String issuer="";
-            if (field.equals("audience")) {
+            if (cms || field.equals("audience")) {
                 issuer=Wire.id(raw.get("issuer"));
                 check(issuer.matches("[a-z0-9][a-z0-9-]{1,31}"));
             }
@@ -136,6 +176,16 @@ final class Classification {
             String stem=provider+":"+(issuer.isEmpty()?"":issuer+":")+id+".";
             check(ref.startsWith(stem) && ref.substring(stem.length()).matches("[A-Za-z0-9_-]{1,24}"));
             String asOf=Wire.date(raw.get("asOf"),false);
+            if(cms){
+                JSONArray labels=raw.getJSONArray("values");
+                check(labels.length()>0 && labels.length()<=12);
+                Set<String> values=new java.util.TreeSet<>();
+                for(int i=0;i<labels.length();i++) {
+                    String tag=Wire.text(labels.get(i),24,false);
+                    check(tag.matches("[0-9A-Za-z \\u3400-\\u9fff·-]{1,24}") && values.add(tag));
+                }
+                return new Proof(provider,issuer,id,ref,asOf,"",Collections.unmodifiableSet(values),false);
+            }
             if (field.equals("genres")) {
                 JSONArray tags=raw.getJSONArray("values");
                 check(tags.length()>0 && tags.length()<=GENRES.size());
@@ -163,7 +213,8 @@ final class Classification {
     JSONObject encode() throws JSONException {
         if (state.equals("missing")) return null;
         // Preserve the status across restart without storing an invalid payload or unknown assertion.
-        if (state.equals("invalid")) return new JSONObject().put("schema",0);
+        if (state.equals("invalid")) return new JSONObject().put("schema",0).put("_origin",contract)
+                .put("_ignoredMeta",ignoredMeta);
         JSONObject items=new JSONObject();
         for (Map.Entry<String,Facts> row:records.entrySet()) {
             Facts facts=row.getValue();
@@ -171,9 +222,12 @@ final class Classification {
             if (facts.genres!=null) entry.put("genres",facts.genres.json("genres"));
             if (facts.language!=null) entry.put("originalLanguage",facts.language.json("originalLanguage"));
             if (facts.audience!=null) entry.put("audience",facts.audience.json("audience"));
+            if (facts.sourceTypes!=null)entry.put("sourceTypes",facts.sourceTypes.json("sourceTypes"));
+            if (facts.audioLabels!=null)entry.put("langs",facts.audioLabels.json("langs"));
             items.put(row.getKey(),entry);
         }
         return new JSONObject().put("schema",1).put("catalogVersion",version)
-                .put("_invalid",invalidCount).put("items",items);
+                .put("_invalid",invalidCount).put("items",items).put("_origin",contract)
+                .put("_ignoredMeta",ignoredMeta);
     }
 }

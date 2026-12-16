@@ -38,6 +38,25 @@
     const d=new Date(s+'T00:00:00Z');
     return !isNaN(d.getTime())&&d.toISOString().slice(0,10)===s;
   }
+  function taxonomy(input){
+    const row=input&&typeof input==='object'?input:{};
+    const labels=(v,re,max)=>unique(arr(v).filter(x=>typeof x==='string'&&re.test(x))).slice(0,max);
+    const cms=/^[0-9A-Za-z \u3400-\u9fff·-]{1,24}$/;
+    return {genres:labels(row.genres,/^[a-z][a-z-]{0,31}$/,32),
+      sourceTypes:labels(row.sourceTypes,cms,12),langs:labels(row.langs,cms,12),
+      originalLanguage:typeof row.originalLanguage==='string'&&/^[a-z]{2}$/.test(row.originalLanguage)
+        ?row.originalLanguage:'',
+      audience:['children','youth','other'].includes(row.audience)?row.audience:''};
+  }
+  function metadataStatus(input){
+    const row=input&&typeof input==='object'?input:{};
+    const state=['available','missing','invalid','partial'].includes(row.state)?row.state:'missing';
+    const version=txt(row.version);
+    return {state,version:/^[0-9]{1,9}(?:[.-][0-9]{1,9}){0,7}$/.test(version)?version:'',
+      contract:['classification','meta'].includes(row.contract)?row.contract:'none',
+      ignoredMeta:row.ignoredMeta===true,records:Number.isSafeInteger(row.records)&&row.records>0?row.records:0,
+      invalidCount:Number.isSafeInteger(row.invalidCount)&&row.invalidCount>0?row.invalidCount:0};
+  }
   function derive(model,map,data){
     // Taxonomy belongs to the validated native snapshot. No guesses from title,
     // country, poster, or membership in an unrelated curated rail.
@@ -69,7 +88,7 @@
     const years=unique(arr(d.yearChoices).filter(y=>typeof y==='string'&&/^\d{4}$/.test(y))).slice(0,24);
     const today=calendarDate(d.today)?d.today:'';
     const state=sectionState.includes(d.state)?d.state:defaultState;
-    const discovery={state,today,years,calendar,ranking:groups(model.rankings),
+    const discovery={state,today,years,calendar,metadata:metadataStatus(d.metadata),ranking:groups(model.rankings),
       topics:groups(Array.isArray(d.topics)?d.topics:arr(model.rails).filter(r=>r&&r.id!=='trending').slice(0,12))};
     return {sections,discovery,all,defaultState};
   }
@@ -107,10 +126,12 @@
       const summary=txt(row.summary);
       const tone=Array.from(id).reduce((v,k)=>(31*v+k.charCodeAt(0))%8,0);
       map.set(id,{id,title,type,date,genre,country,tone,rating,summary,
+        metadata:taxonomy(type==='live'?null:row.metadata),
         year:/^\d{4}/.test(date)?date.slice(0,4):'',
         description:summary||[genre,country].filter(Boolean).join('  ·  ')||'暂无简介',
         keywords:txt(row.keywords),index:fold([title,genre,country,date,txt(row.keywords)].join(' ')),
         sample:row.sample===true&&arr(model.debugIds).includes(id),
+        boundRoutes:row.sample===true&&arr(model.debugIds).includes(id)?row.boundRoutes:null,
         test:arr(model.debugIds).includes(id),routeKind:row.routeKind||'',restricted:row.restricted===true,
         officialPage:type==='live' && row.routeKind==='PAGE' && row.restricted!==true && row.officialPage===true});
     }
@@ -129,6 +150,11 @@
       counts:model.catalogStatus||{},revision:txt(model.revision),version:txt(model.version),
       refreshing:model.refreshing===true,pinyin:model.pinyin===true};
   }
+  function routeCount(d,episode){
+    if(!d||!d.sample||!d.test||!/^s[1-9][0-9]*:e[1-9][0-9]*$/.test(episode))return 0;
+    const n=(d.boundRoutes||{})[episode];
+    return Number.isSafeInteger(n)&&n>0&&n<=64?n:0;
+  }
   function describe(d){
     if(d.sample) return {kind:'sample',label:'本地样片',note:'原创测试信号，只验证本地播放，不代表在线片源。'};
     if(d.type==='live') {
@@ -139,6 +165,13 @@
       return {kind:'live',label:'直播目录',note:'频道资料已收录，直播线路尚未获准播放。'};
     }
     return {kind:'catalog',label:'片库资料',note:'已收录资料，暂无经确认的可用线路。'};
+  }
+  // Scope is an allow-list, not a search hint. Missing sections must never fall
+  // through to a global result set (which can also contain channels and samples).
+  function scopeItems(doc,key,filter={}){
+    if(!key)return doc.data;
+    const list=key==='all'?doc.all:sectionCodes.includes(key)?doc.sections[key].entries:[];
+    return list.filter(item=>(!filter.year||item.year===filter.year)&&(!filter.country||item.country===filter.country));
   }
   function search(items,needle){
     const q=fold(needle);
@@ -156,5 +189,5 @@
     const index=Math.max(0,Math.min(total-1,offset|0));
     return {total,index,items:list.slice(index*max,(index+1)*max)};
   }
-  return {parseData,parseLibrary,describe,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
+  return {parseData,parseLibrary,describe,routeCount,scopeItems,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
 });

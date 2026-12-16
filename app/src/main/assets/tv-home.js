@@ -22,8 +22,8 @@
   const labels = {favorites:'收藏',history:'观看历史',search:'搜索',settings:'设置',samples:'本地样片',all:'全部片库'};
   for(const [code,label] of screens)labels[code]=label;
   const childParent={favorites:'mine',history:'mine',settings:'mine',samples:'mine'};
-  const scene={zone:'youth',language:{animation:'all',documentary:'all'},aggregate:'discovery',
-    dive:'calendar',ranking:'',topics:'',calendar:'soon',months:new Map(),days:new Map()};
+  const scene={zone:'youth',language:{animation:'all',documentary:'all'},aggregate:'live',
+    ranking:'',topics:'',calendar:'soon',months:new Map(),days:new Map()};
   const branchStack=[];
   function parentTab(){
     return childParent[screen]||((screen==='all'||screen==='search')&&branchStack.length
@@ -57,7 +57,7 @@
       bridge.forgetHistory(itemId,episodeId);
       lib=M.parseLibrary(bridge.library());
     },
-    search:q=>M.search(data,q).map(x=>({itemId:x.id}))
+    search:(q,rows)=>M.search(rows,q)
   };
   function load(){
     const before=featured&&featured[featuredIndex];
@@ -72,7 +72,19 @@
   const railScroll = new Map();
   let screen = 'home', navKey = 'home', modal = null, savedFocus = null, area = 'nav';
   let query = '', heroToken = 0, heroSizeGuard = null, featuredIndex = 0, paintFeatured = null;
-  let typing = null;
+  let typing = null, scope='';
+  const searchHistory=new Map();
+  const scopeLabels={movies:'电影',series:'剧集',all:'全部片库',youth:'少儿',children:'儿童',
+    animation:'动画',englishAnimation:'英语动画',documentary:'纪录片',englishDocumentary:'英文纪录片'};
+  function activeScope(){
+    if(screen==='zones'){
+      const zone=scene.zone;
+      if(scene.language[zone]==='en')return zone==='animation'?'englishAnimation':'englishDocumentary';
+      return zone;
+    }
+    return ['movies','series','all'].includes(screen)?screen:'';
+  }
+  function scopeData(){return M.scopeItems(doc,scope,filters.get(scope)||{});}
 
   function button(cls,label,action,ico) {
     const b=el('button',cls); b.type='button';
@@ -151,11 +163,17 @@
     if(parent.area==='nav')return putFocus(navButtons.get(parent.navKey),false)||navFocus();
     return putFocus(findCard(parent.key))||enterMain()||navFocus();
   }
-  function globalSearch(){
+  function beginSearch(target){
     if(typing||modal)return true;
+    if(scope!==target) {
+      searchHistory.set(scope,query);scope=target;query=searchHistory.get(scope)||'';
+      pager.set('results',0);memory.delete('search');scrollMemory.delete('search');
+      if(screen==='search'){render();view.scrollTop=0;}
+    }
     if(screen!=='search')openScreen('search');
     return putFocus(findCard('query|keyboard'))||enterMain();
   }
+  function globalSearch(){return beginSearch('');}
   // Local vector poster system. No remote image URL, borrowed cover or blurry upscaled art.
   function abstractPoster(item) {
     const svgNS='http://www.w3.org/2000/svg';
@@ -378,7 +396,7 @@
       if(typing) preview.textContent=typing.draft||'按确定选字';
     });
     const examples=el('div','keyboard-row');
-    for(const term of M.unique(featured.slice(0,6).map(x=>Array.from(x.title).slice(0,3).join('')))) {
+    for(const term of M.unique((scope?scopeData():featured).slice(0,6).map(x=>Array.from(x.title).slice(0,3).join('')))) {
       examples.appendChild(key(term,()=>{typing.draft=term;}));
     }
     const keys=el('div','keys');
@@ -390,7 +408,7 @@
     const actions=el('div','keyboard-row keyboard-actions');
     append(actions,key('空格',()=>{if(typing.draft.length<80)typing.draft+=' ';}),key('删除',()=>{typing.draft=typing.draft.slice(0,-1);}),
       key('清空',()=>{typing.draft='';}),key('搜索',()=>closeKeyboard(true)),key('返回',()=>closeKeyboard(false)));
-    keyboardBody.replaceChildren(el('h2',null,'遥控器搜索'),preview,examples,keys,actions);
+    keyboardBody.replaceChildren(el('h2',null,scope?scopeLabels[scope]+' · 栏目内搜索':'遥控器搜索'),preview,examples,keys,actions);
     keyboard.hidden=false;shell.inert=true;
     putFocus(examples.firstElementChild||keys.querySelector("button"),false);
   }
@@ -404,10 +422,16 @@
     const bar=append(el('div','query-tools'),open,input);
     const output=el('div');output.id='search-results';
     function results() {
-      const list=query ? library.search(query).map(hit=>byKey.get(hit.itemId)).filter(Boolean) : data.slice(0,5);
+      const items=scopeData();
+      const list=query ? library.search(query,items) : items.slice(0,6);
       output.replaceChildren();
-      if(list.length)pageRows(output,'results',list,query?'搜索结果':'近期推荐');
-      else output.appendChild(el('p',null,'没有匹配的片名，可以试试更短的关键词。'));
+      if(list.length)pageRows(output,'results',list,query?'搜索结果':scope?'栏目推荐':'近期推荐');
+      else if(!items.length){
+        const invalid=scope&&!['all','movies','series'].includes(scope)&&doc.discovery.metadata.state==='invalid';
+        const state=invalid?'error':scope&&scope!=='all'?doc.sections[scope].state:doc.defaultState;
+        localStatus(state==='ready'?'empty':state,state==='unclassified'?'上游缺少该栏目的分类标签，暂时不能在此栏搜索。':
+          '当前筛选下没有片目。',output);
+      }else output.appendChild(empty('没有匹配的片名，可以试试更短的关键词。'));
     }
     input.addEventListener('input',()=>{query=input.value.trim();pager.set("results",0);results();});
     form.addEventListener('submit',(e)=>{e.preventDefault();putFocus(candidates('results-0')[0]||input);});
@@ -506,12 +530,12 @@
     const matches=list.filter(x=>fields.every(([k])=>!values[k]||x[k]===values[k]));
     pageRows(view,kind,matches,kind==='all'?'全部片库':kind==='movies'?'完整电影片库':'完整剧集片库');
   }
-  function localStatus(state,text){
+  function localStatus(state,text,host=view){
     const message=state==='loading'?'正在同步目录，请稍候…':
       state==='error'?'目录同步失败。可在「我的 › 设置」中重试。':
       state==='unclassified'?text||'上游尚未提供足够的分类信息。':text||'当前条件没有匹配结果。';
-    const node=empty(message);node.dataset.listState=state;node.setAttribute('role','status');view.appendChild(node);
-    if(state==='error')view.appendChild(markFocusable(button('pill','同步设置',()=>openScreen('settings'),'settings'),
+    const node=empty(message);node.dataset.listState=state;node.setAttribute('role','status');host.appendChild(node);
+    if(state==='error')host.appendChild(markFocusable(button('pill','同步设置',()=>openScreen('settings'),'settings'),
       'retry','retry|settings'));
   }
   function chips(group,rows,chosen,onPick,entry=false){
@@ -555,6 +579,11 @@
       if(selected.knownCount<selected.totalCount)view.appendChild(el('p','quiet-note',
         '只展示已标注'+reason+'的片目，未标注内容不在此列。'));
       pageRows(view,'zones-'+key,selected.entries,title);
+    }else if(doc.discovery.metadata.state==='invalid'&&doc.all.length){
+      const warning=empty('分类数据版本或格式不符，已拒绝使用。可先浏览全部片库，或到设置刷新。');
+      warning.dataset.listState='error';warning.setAttribute('role','status');view.appendChild(warning);
+      view.appendChild(markFocusable(button('pill','同步设置',()=>openScreen('settings'),'settings'),
+        'retry','retry|settings'));
     }else localStatus(selected.state,selected.state==='unclassified'
       ?'上游未提供可用于「'+title+'」的'+reason+'标签，暂时无法分类。可先浏览全部片库。'
       :'当前目录没有符合「'+title+'」的片目。');
@@ -572,11 +601,17 @@
     const months=M.timeline(d,filter);
     if(!months.length){localStatus(d.state==='ready'?'empty':d.state,filter==='soon'
         ?'当前没有晚于今天的上映记录。':'该年度暂无上映记录。');return;}
-    const period=choose(scene.months.get(filter),months.map(x=>x.key));
+    const visible=filter==='soon'?months:Array.from({length:12},(_,i)=>{
+      const key=filter+'-'+String(12-i).padStart(2,'0');
+      return months.find(m=>m.key===key)||{key,entries:[],days:[]};
+    });
+    const last=scene.months.get(filter);
+    const period=visible.some(x=>x.key===last)?last:months[0].key;
     scene.months.set(filter,period);
-    chips('months',months.map(m=>[m.key,(filter==='soon'?m.key.slice(0,4)+' · ':'')+
+    chips('months',visible.map(m=>[m.key,(filter==='soon'?m.key.slice(0,4)+' · ':'')+
       Number(m.key.slice(5))+' 月  /  '+m.entries.length]),period,v=>scene.months.set(filter,v));
-    const month=months.find(m=>m.key===period);
+    const month=visible.find(m=>m.key===period);
+    if(!month.days.length){localStatus('empty',period+' 暂无上映记录。');return;}
     const id=filter+'|'+period;
     const date=choose(scene.days.get(id),month.days.map(d=>d.key));scene.days.set(id,date);
     chips('days',month.days.map(day=>[day.key,Number(day.key.slice(8))+' 日 · '+day.entries.length]),date,
@@ -586,11 +621,9 @@
   }
   function makeDiscovery(){
     const d=doc.discovery;
-    chips('discovery',[['calendar','上映表'],['ranking','排行榜'],['topics','专题']],
-      scene.dive,v=>{scene.dive=v;});
     if(d.state==='loading'||d.state==='error'){localStatus(d.state);return;}
-    if(scene.dive==='calendar'){makeCalendar(d);return;}
-    const type=scene.dive,groups=d[type];
+    if(scene.aggregate==='calendar'){makeCalendar(d);return;}
+    const type=scene.aggregate,groups=d[type];
     if(!groups.length){localStatus(d.state==='ready'?'empty':d.state,
         type==='ranking'?'暂无可用的榜单。':'暂无已编排的专题。');return;}
     const selected=scene[type]=choose(scene[type],groups.map(g=>g.id));
@@ -599,7 +632,8 @@
     pageRows(view,type+'-'+group.id,group.entries,group.title,24,type==='ranking');
   }
   function makeAggregate(){
-    chips('aggregate',[['discovery','发现'],['live','直播']],scene.aggregate,v=>{scene.aggregate=v;},true);
+    chips('aggregate',[['live','直播'],['calendar','上映表'],['ranking','排行榜'],['topics','专题']],
+      scene.aggregate,v=>{scene.aggregate=v;},true);
     if(scene.aggregate==='live'){
       view.appendChild(el('p','quiet-note','频道清单与播放授权分开。官网页面不是直连视频。'));
       makeGrid('live');return;
@@ -683,6 +717,15 @@
       error:'部分缓存未清理，请稍后再试。'}[controls.cache]||'仅清理目录文件，不删除收藏、观看记录和偏好。');
     const group=append(el('div','actions'),b,clear);
     append(panel,details,group,el('p','sync-note',cacheNote));
+    const meta=doc.discovery.metadata;
+    const quality=({available:'已校验',partial:'部分有效',invalid:'已拒绝',missing:'未提供'})[meta.state];
+    const agreement=({none:'无补充字段',classification:'分类主表',meta:'兼容表'})[meta.contract];
+    const note=append(el('section','classification-note'),
+      el('h3',null,'栏目判定 · '+agreement+' · '+quality),
+      el('span',null,'片库版本 '+(meta.version||(doc.counts.catalog||{}).version||'暂无')+'　类别标注 '+meta.records+' 条'+
+        (meta.invalidCount?'　无效字段或记录 '+meta.invalidCount:'')+(meta.ignoredMeta?'　已忽略并存的兼容表':'')),
+      el('p',null,'动画、纪录片按明确题材；英语专区只认原声英语。少儿、儿童按发布方分龄，不从片名、地区或配音推断。'));
+    panel.appendChild(note);
     const prefs=el('div','actions default-row');
     for(const [key,label,options] of [
         ['aspect','画面',['原比例','裁边','拉伸']],['speed','倍速',['1.0×','1.25×','1.5×','2.0×','0.75×']],
@@ -718,7 +761,7 @@
   function render(){
     if(heroSizeGuard)heroSizeGuard.disconnect();
     heroSizeGuard=null;paintFeatured=null;
-    const label=labels[screen];
+    const label=screen==='search'&&scope?scopeLabels[scope]+' · 栏目内搜索':labels[screen];
     for(const [k,b] of navButtons) k===parentTab() ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
     view.replaceChildren();
     const noCache=!data.some(d=>!d.test);
@@ -726,7 +769,11 @@
     const live=data.filter(d=>d.type==='live').length;
     const state=doc.refreshing?'正在同步目录':noCache?'尚未同步正式片库':'点播 '+count+' 部　/　直播 '+live+' 台';
     const top=append(el('header','topline'),el('strong',null,'LITEFLIX TV · '+label),el('span','sync-state',state));
-    if(screen!=='search')top.appendChild(markFocusable(button('global-search','搜索',globalSearch,'search'),'toolbar','toolbar|search'));
+    const scoped=activeScope();
+    if(scoped)top.appendChild(markFocusable(button('global-search local-search','搜本栏',
+      ()=>beginSearch(scoped),'search'),'toolbar','toolbar|scope'));
+    if(screen!=='search'||scope)top.appendChild(markFocusable(button('global-search',
+      scoped||screen==='search'?'全局搜索':'搜索',globalSearch,'search'),'toolbar','toolbar|search'));
     view.appendChild(top);
     if(screen==='home'){
       if(featured.length)view.appendChild(makeHero());
@@ -755,7 +802,24 @@
       samples:'仅含随开发版打包的原创测试素材，不计入线上目录。'
     };
     const title=append(el('div','pagehead'),el('h1',null,label));
+    const category=screen==='search'?scope:scoped;
+    if(category||screen==='aggregate'){
+      const live=screen==='aggregate'&&scene.aggregate==='live';
+      const meta=doc.discovery.metadata,stat=doc.counts[live?'live':'catalog']||{};
+      const version=live?stat.version:meta.version||stat.version;
+      const rule=({movies:'片库类型 · 电影',series:'片库类型 · 剧集',all:'电影及剧集，不含直播和本地样片',
+        youth:'发布方明确标注 · 少儿',children:'发布方明确标注 · 儿童',
+        animation:'明确动画题材',documentary:'明确纪录片题材',
+        englishAnimation:'动画 · 原声英语',englishDocumentary:'纪录片 · 原声英语'})[category]||
+        ({live:'频道清单',calendar:'按上映日期',ranking:'上游榜位',topics:'上游编排'})[scene.aggregate];
+      title.appendChild(el('span','rule-badge',rule+'　·　版本 '+(version||'待同步')));
+    }
     if(hints[screen])title.appendChild(el('p',null,hints[screen]));
+    if(screen==='search'&&scope){
+      const selected=filters.get(scope)||{};
+      const note=[scopeLabels[scope],selected.year,selected.country].filter(Boolean).join(' · ');
+      title.appendChild(el('p','scope-note','范围：'+note+'　/　'+scopeData().length+' 部'));
+    }
     view.appendChild(title);
     const cache=doc.counts[screen==='aggregate'&&scene.aggregate==='live'?'live':'catalog']||{};
     if(cache.lastSuccessMs&&(cache.stale||cache.error)&&!['settings','mine','samples'].includes(screen))
@@ -775,6 +839,13 @@
       view.appendChild(items.length?row('history','观看记录',items):empty('还没有观看记录。'));
     }else makeGrid(screen);
   }
+  const genreLabels={
+    action:'动作',adventure:'冒险',animation:'动画',comedy:'喜剧',crime:'犯罪',documentary:'纪录片',drama:'剧情',
+    family:'家庭',fantasy:'奇幻',history:'历史',horror:'恐怖',music:'音乐',mystery:'悬疑',romance:'爱情',
+    'science-fiction':'科幻','tv-movie':'电视电影',thriller:'惊悚',war:'战争',western:'西部',
+    'action-adventure':'动作冒险',kids:'儿童题材',news:'新闻',reality:'真人秀','sci-fi-fantasy':'科幻奇幻',
+    soap:'肥皂剧',talk:'访谈','war-politics':'战争政治'
+  };
   function openDetail(d, progress=null, fromHistory=false){
     const active=document.activeElement, rail=active&&active.closest('[data-rail]');
     savedFocus={key:active&&active.dataset.focusKey,scroll:view.scrollTop,x:rail?rail.scrollLeft:0,rail:rail&&rail.dataset.rail};
@@ -789,8 +860,22 @@
     summary.dataset.route=state.kind;
     append(dialog,el('p','kicker','LITEFLIX TV / '+state.label),el('h2',null,d.title),
       el('p','meta',[badgeType(d),d.date,d.country,d.rating?d.rating+' 分':'',d.type==='series'&&episodes.length?episodes.length+' 集':''].filter(Boolean).join(' · ')),summary);
+    if(!d.test&&d.type!=='live'){
+      const info=d.metadata;
+      const genre=info.genres.map(tag=>genreLabels[tag]||tag).slice(0,4).join('、');
+      const label=info.originalLanguage==='en'?'英语':info.originalLanguage.toUpperCase();
+      const target=({children:'儿童',youth:'少儿',other:'其他'})[info.audience];
+      const text=['题材 '+(genre||'待补'),'原声 '+(label||'待补'),'受众 '+(target||'待补')];
+      const tags=el('p','detail-facts',text.join('　·　'));
+      if(info.langs.length)tags.appendChild(el('small',null,'音轨标注 '+info.langs.slice(0,3).join('、')+'（不判定原声）'));
+      dialog.appendChild(tags);
+    }
     const collection=el('div','actions detail-actions');
     let play;
+    function routeNote(episode){
+      const count=M.routeCount(d,episode);
+      return count?'本地样片已绑定 '+count+' 路 · 备用 '+(count-1)+' 路。实际起播以播放器为准。':state.note;
+    }
     function launch(episode) {
       if(!d.sample||!bridge.play(itemId,episode)){
         notice.textContent=d.sample?'当前线路暂不可用。':state.note;
@@ -810,6 +895,7 @@
           const name=epTitle(episode)+(prior?(prior.completed?' · 完':' · '+fmt(prior.positionSeconds)):'');
           const b=button('pill '+(episode===preferred?'primary':''),name,()=>launch(episode),d.sample?'play':null);
           b.dataset.episode=episode;
+          if(d.sample)b.addEventListener('focus',()=>{notice.textContent=routeNote(episode);});
           if(episode===preferred){b.id='detail-play';play=b;}
           group.appendChild(b);
         }
@@ -829,7 +915,7 @@
         },d.sample?'play':null);
       play.id='detail-play';collection.appendChild(play);
     }
-    notice.textContent=state.note;
+    notice.textContent=routeNote(preferred);
     const favorite=button('pill','收藏',()=>{
       const status=library.toggleFavorite(itemId);
       if(!status.ok){notice.textContent='收藏未改动：已达上限或片目不可用。';return;}
@@ -952,7 +1038,7 @@
   load();
   render();enterMain()||navFocus();
   window.LiteFlixTVHome={key,changed:update,returned,settingsChanged,artworkEligible,
-    diagnostics:()=>({screen,area,root:parentTab(),zone:scene.zone,dive:scene.dive,aggregate:scene.aggregate,opened:modal&&modal.id,group:document.activeElement.dataset.focusGroup||null,
+    diagnostics:()=>({screen,area,root:parentTab(),zone:scene.zone,scope:screen==='search'?scope:'',aggregate:scene.aggregate,opened:modal&&modal.id,group:document.activeElement.dataset.focusGroup||null,
       active:document.activeElement.dataset.focusKey||document.activeElement.id,featuredIndex,
       featureId:featured[featuredIndex]&&featured[featuredIndex].id,query,revision:doc.revision,
       count:data.length,scroll:view.scrollTop,library:{favorites:lib.favorites.length,history:lib.history.length}})};

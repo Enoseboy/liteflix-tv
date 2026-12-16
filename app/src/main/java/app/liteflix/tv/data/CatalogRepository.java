@@ -213,6 +213,10 @@ public final class CatalogRepository {
             }
             return out;
         }
+        /** Stable channel-independent selection over this pinned catalog. Blank optional filters mean any. */
+        public List<String> catalogIds(String section,String genre,String originalLanguage,String year,String region) {
+            return CatalogDiscovery.select(view[Document.CATALOG.ordinal()].data,section,genre,originalLanguage,year,region);
+        }
         public JSONObject toBootstrapJson() throws JSONException { return projection(true); }
 
         /** Monthly and daily TV discovery axis, transmitting stable IDs only. */
