@@ -25,6 +25,9 @@ import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.AssetDataSource;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -55,7 +58,8 @@ public final class PlayerActivity extends Activity {
     private String id,requestedEpisode;
     private List<String> episodes;
     private int episodeIndex,routeIndex,mode,speed;
-    private long generation,lastSaved,lastMotion,lastHintUntil,lastSeekAt;
+    private long generation,lastSaved,lastHintUntil,lastSeekAt;
+    private PlaybackWatch clockWatch;
     private long lastObserved,playOrigin;
     private boolean stopped,started,paused,failed,completed,subtitles=true;
     private LocalRoute[] routes;
@@ -194,6 +198,7 @@ public final class PlayerActivity extends Activity {
         foreground=false;
         if (player!=null) {
             paused=true;
+            clockWatch.pause(SystemClock.elapsedRealtime(),true);
             player.pause();
             save();
             screen(false);
@@ -247,7 +252,9 @@ public final class PlayerActivity extends Activity {
         long resume=offset>=0 && offset<route.durationMs ? offset:0;
         lastSaved=-1; lastObserved=-1; playOrigin=resume; completed=false; failed=false;
         proof=new PlaybackEvidence(route,resume);
-        lastMotion=SystemClock.elapsedRealtime();
+        final PlaybackWatch attempt=new PlaybackWatch(timeoutMs);
+        clockWatch=attempt;
+        final long requested=SystemClock.elapsedRealtime();
         hint("正在准备  ·  "+route.label,1800);
         try {
             // Strictly asset-only: neither media, captions nor an HLS subresource can use HTTP.
@@ -258,25 +265,52 @@ public final class PlayerActivity extends Activity {
             DefaultMediaSourceFactory mediaSources=route.hls ? new DefaultMediaSourceFactory(source)
                     : new DefaultMediaSourceFactory(source, () -> new androidx.media3.extractor.Extractor[]{
                             new androidx.media3.extractor.mp4.Mp4Extractor()});
-            player=new ExoPlayer.Builder(this).setMediaSourceFactory(mediaSources).build();
+            // Do not trim network/stream buffers. Only these trusted local assets use the
+            // smaller startup reservoir and bounded read-ahead on memory-constrained TVs.
+            DefaultLoadControl localBuffer=new DefaultLoadControl.Builder()
+                    .setBufferDurationsMsForLocalPlayback(1000,5500,350,700)
+                    .build();
+            DefaultRenderersFactory renderers=new DefaultRenderersFactory(this)
+                    .setEnableDecoderFallback(true);
+            player=new ExoPlayer.Builder(this,renderers).setMediaSourceFactory(mediaSources)
+                    .setLoadControl(localBuffer).build();
             final ExoPlayer active=player;
             active.setAudioAttributes(AudioAttributes.DEFAULT,true);
             surface.setPlayer(active);
+            if(BuildConfig.DEBUG)active.addAnalyticsListener(new AnalyticsListener(){
+                @Override public void onVideoDecoderInitialized(AnalyticsListener.EventTime event,String name,
+                                                                 long initializedMs,long tookMs){
+                    if(stopped||generation!=token||player!=active)return;
+                    debug("video-decoder-ready line="+line+" elapsedMs="+attempt.elapsed(SystemClock.elapsedRealtime())
+                            +" initMs="+tookMs);
+                }
+            });
             active.addListener(new Player.Listener() {
+                private boolean seenFirstFrame;
                 private boolean current() { return !stopped && generation==token && player==active; }
                 @Override public void onIsPlayingChanged(boolean playing) {
                     if (!current()) return;
                     proof.playing(playing);
                     if(!playing) save();
                     screen(playing);
-                    lastMotion=SystemClock.elapsedRealtime();
+                    trackPause(active,attempt);
                     paint();
+                }
+                @Override public void onPlaybackSuppressionReasonChanged(int reason) {
+                    if(current())trackPause(active,attempt);
+                }
+                @Override public void onPlayWhenReadyChanged(boolean ready,int reason) {
+                    if(current())trackPause(active,attempt);
                 }
                 @Override public void onRenderedFirstFrame() {
                     if (!current()) return;
                     proof.rendered();
                     lastHintUntil=0;
-                    debug("first-frame line="+line+" episode="+(episodeIndex+1)+" start="+resume);
+                    if(!seenFirstFrame) {
+                        seenFirstFrame=true;
+                        debug("first-frame line="+line+" episode="+(episodeIndex+1)+" start="+resume
+                                +" elapsedMs="+attempt.elapsed(SystemClock.elapsedRealtime()));
+                    }
                 }
                 @Override public void onPositionDiscontinuity(Player.PositionInfo oldPos, Player.PositionInfo newPos,int reason) {
                     if (current()) proof.seek(newPos.positionMs);
@@ -304,12 +338,13 @@ public final class PlayerActivity extends Activity {
             active.setVideoFrameMetadataListener((ptsUs,releaseNs,format,mediaFormat) -> ui.post(() -> {
                 if(stopped || generation!=token || player!=active) return;
                 if(!active.isPlaying() || paused) return;
+                long now=SystemClock.elapsedRealtime();
+                if(attempt.due(now))return;
                 proof.frame(ptsUs,active.getCurrentPosition(),active.getDuration());
                 long earned=proof.earned();
-                if(earned>=0 && earned!=lastObserved) {
-                    lastMotion=SystemClock.elapsedRealtime();
+                if(earned>=0 && earned!=lastObserved && attempt.accept(now)) {
                     if(lastObserved<0) {
-                        debug("motion-confirmed ms="+earned+" "+format.width+"x"+format.height);
+                        debug("motion-confirmed ms="+earned+" "+format.width+"x"+format.height+" elapsedMs="+attempt.elapsed(now));
                         save();
                     }
                     lastObserved=earned;
@@ -328,15 +363,21 @@ public final class PlayerActivity extends Activity {
             active.setPlaybackSpeed(PlaybackDefaults.rate(speed));
             applySubtitles();
             active.setPlayWhenReady(!paused);
+            long now=SystemClock.elapsedRealtime();
+            // A route's deadline starts at prepare, not at Activity creation.
+            attempt.begin(now,paused);
             active.prepare();
-            // A route's loading deadline begins at prepare, not before creating the player.
-            lastMotion=SystemClock.elapsedRealtime();
-            debug("prepared line="+line+" episode="+(episodeIndex+1));
+            trackPause(active,attempt);
+            debug("prepared line="+line+" episode="+(episodeIndex+1)+" setupMs="+(now-requested));
         } catch (RuntimeException e) {
             debug("setup-failed "+e.getClass().getSimpleName());
             fail("播放器初始化失败",token);
         }
         paint();
+    }
+    private void trackPause(ExoPlayer active,PlaybackWatch watch) {
+        watch.pause(SystemClock.elapsedRealtime(),paused || !active.getPlayWhenReady()
+                || active.getPlaybackSuppressionReason()!=Player.PLAYBACK_SUPPRESSION_REASON_NONE);
     }
     private void fail(String reason,long token) {
         if(token!=generation||stopped||failed) return;
@@ -376,7 +417,7 @@ public final class PlayerActivity extends Activity {
         long p=Math.max(0,Math.min(route.durationMs-900,player.getCurrentPosition()+delta));
         proof.seek(p);
         player.seekTo(p);
-        lastMotion=SystemClock.elapsedRealtime();
+        clockWatch.seek(SystemClock.elapsedRealtime());
         hint((delta>0?"快进":"快退")+" 10 秒   "+time(p),1000);
         debug("seek target="+p+" committed="+proof.earned());
     }
@@ -389,8 +430,9 @@ public final class PlayerActivity extends Activity {
         }
         if(player==null)return;
         paused=!play;
-        if(play) { player.play(); lastMotion=SystemClock.elapsedRealtime(); }
+        if(play)player.play();
         else { player.pause(); save(); }
+        trackPause(player,clockWatch);
         hint(play?"继续播放":"已暂停",1000);
         debug(play?"play":"pause");
     }
@@ -439,9 +481,14 @@ public final class PlayerActivity extends Activity {
             if(stopped)return;
             long now=SystemClock.elapsedRealtime();
             remote.expire(now);
-            if(player!=null&&!paused&&!completed&&!failed&&player.getPlayWhenReady()
-                    && player.getPlaybackSuppressionReason()==Player.PLAYBACK_SUPPRESSION_REASON_NONE
-                    && now-lastMotion>timeoutMs) fail("长时间没有画面",generation);
+            if(player!=null&&!completed&&!failed) {
+                trackPause(player,clockWatch);
+                if(clockWatch.due(now)) {
+                    debug("timeout phase="+(clockWatch.started()?"motion":"start")+" line="+routeIndex
+                            +" elapsedMs="+clockWatch.elapsed(now));
+                    fail("长时间没有画面",generation);
+                }
+            }
             paint();
             ui.postDelayed(this,350);
         }

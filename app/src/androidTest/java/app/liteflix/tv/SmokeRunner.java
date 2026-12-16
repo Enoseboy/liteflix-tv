@@ -116,6 +116,110 @@ public final class SmokeRunner extends Instrumentation {
             throw new IllegalStateException("no-earned-motion");
         return retries;
     }
+    private static String visibleLabel(View view,String prefix) {
+        if(!view.isShown())return "";
+        if(view instanceof TextView) {
+            String s=((TextView)view).getText().toString();
+            if(s.startsWith(prefix))return s;
+        }
+        if(view instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)view;
+            for(int n=0;n<g.getChildCount();n++){
+                String s=visibleLabel(g.getChildAt(n),prefix);
+                if(!s.isEmpty())return s;
+            }
+        }
+        return "";
+    }
+    /** Use only visible controls and normal history, never modify a route or a timestamp. */
+    private void testChangeLine() throws InterruptedException {
+        AtomicLong pausedAt=new AtomicLong(-1);
+        AtomicBoolean targetBackup=new AtomicBoolean();
+        runOnMainSync(()->{
+            if(player==null || player.isFinishing() || !player.hasWindowFocus())return;
+            View v=player.getWindow().getDecorView();
+            key(player,KeyEvent.KEYCODE_MEDIA_PAUSE);
+            if(visibleLabel(v,"已暂停").isEmpty())return;
+            key(player,KeyEvent.KEYCODE_DPAD_DOWN);
+            for(int i=0;i<3;i++)key(player,KeyEvent.KEYCODE_DPAD_RIGHT);
+            key(player,KeyEvent.KEYCODE_DPAD_CENTER);
+            String selected=visibleLabel(v,"切换线路");
+            boolean fromPrimary=selected.contains("▶   720p MP4");
+            if(!fromPrimary&&!selected.contains("▶   360p MP4"))return;
+            targetBackup.set(fromPrimary);
+            key(player,fromPrimary ? KeyEvent.KEYCODE_DPAD_DOWN : KeyEvent.KEYCODE_DPAD_UP);
+            String next=visibleLabel(v,"切换线路");
+            if(!next.contains(fromPrimary?"▶   360p MP4":"▶   720p MP4"))return;
+            key(player,KeyEvent.KEYCODE_DPAD_CENTER);
+            key(player,KeyEvent.KEYCODE_BACK);
+            pausedAt.set(lastMs.get());
+        });
+        long origin=pausedAt.get();
+        if(origin<0)throw new IllegalStateException("no-visible-line-choice");
+        result.putLong("switchFromPositionMs",origin);
+        if(origin<500||origin>=20000)throw new IllegalStateException("insufficient-remaining-duration");
+        Thread.sleep(650);
+        if(lastMs.get()!=origin)throw new IllegalStateException("progress-while-paused");
+        runOnMainSync(()->key(player,KeyEvent.KEYCODE_MEDIA_PLAY));
+        long until=SystemClock.elapsedRealtime()+55000;
+        while(SystemClock.elapsedRealtime()<until && lastMs.get()==origin)Thread.sleep(200);
+        long after=lastMs.get();
+        result.putLong("switchFirstEarnedMs",after);
+        if(after<=origin||after-origin>5200)throw new IllegalStateException("same-episode-seek-not-verified");
+        AtomicBoolean reached=new AtomicBoolean();
+        runOnMainSync(()->{
+            if(player==null||player.isFinishing()||!player.hasWindowFocus())return;
+            key(player,KeyEvent.KEYCODE_DPAD_UP);
+            String s=visibleLabel(player.getWindow().getDecorView(),"潮汐信号");
+            reached.set(s.contains("第 2 集")&&s.contains(targetBackup.get()?"360p MP4":"720p MP4"));
+        });
+        if(!reached.get())throw new IllegalStateException("target-line-not-visible");
+        result.putBoolean("switchConfirmed",true);
+        result.putBoolean("switchedToBackup",targetBackup.get());
+        note("confirmed-target-line paused-at="+origin+" next-earned="+after);
+    }
+    private static boolean embedsWebView(View view) {
+        if(view instanceof android.webkit.WebView)return true;
+        if(view instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)view;
+            for(int i=0;i<g.getChildCount();i++)if(embedsWebView(g.getChildAt(i)))return true;
+        }
+        return false;
+    }
+    private static void key(Activity target,int code) {
+        target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+        target.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+    }
+    /** Prove rejection from the actual unexported Activity without loading any website.
+     * No valid tickets are issued here; this is not a positive page-render test.
+     */
+    private void rejectedPages(Context target) {
+        SharedPreferences db=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
+        String history=db.getString("history","[]");
+        for(int i=0;i<2;i++) {
+            Intent page=new Intent(target,OfficialPageActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if(i==1)page.putExtra("channel-ticket","no-such-active-ticket");
+            home=startActivitySync(page);
+            if(!(home instanceof OfficialPageActivity))throw new IllegalStateException("missing-native-page");
+            AtomicBoolean blocked=new AtomicBoolean();
+            runOnMainSync(()->{
+                View v=home.getWindow().getDecorView();
+                if(!label(v,"官网会话已结束")||embedsWebView(v))return;
+                key(home,KeyEvent.KEYCODE_DPAD_CENTER);
+                if(!label(v,"官网会话已结束")||embedsWebView(v))return;
+                key(home,KeyEvent.KEYCODE_BACK);
+                blocked.set(home.isFinishing());
+            });
+            if(!blocked.get())throw new IllegalStateException("invalid-ticket-not-rejected");
+            waitForIdleSync();
+            home=null;
+            note("denied-page-attempt="+(i+1));
+        }
+        if(!history.equals(db.getString("history","[]")))throw new IllegalStateException("history-changed");
+        result.putInt("rejectedTickets",2);
+        result.putBoolean("noWebViewCreated",true);
+        result.putBoolean("unchangedHistory",true);
+    }
     @Override public void onStart() {
         began=SystemClock.elapsedRealtime();
         int code=Activity.RESULT_CANCELED;
@@ -126,8 +230,14 @@ public final class SmokeRunner extends Instrumentation {
             if("history".equals(key))sample(prefs,ep);
         };
         try {
-            if(!"app.liteflix.tv.debug".equals(target.getPackageName()) ||
-                    !(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")))
+            if(!"app.liteflix.tv.debug".equals(target.getPackageName()))throw new IllegalArgumentException("wrong-target");
+            if(mode.equals("pages")){
+                result.putString("mode",mode);
+                rejectedPages(target);
+                code=Activity.RESULT_OK;
+                return;
+            }
+            if(!(mode.equals("player1")||mode.equals("player2")||mode.equals("fallback")||mode.equals("switch")))
                 throw new IllegalArgumentException("debug-fixtures-only");
             db=target.getSharedPreferences("tv_library",Context.MODE_PRIVATE);
             JSONObject before=row(db,ep);
@@ -153,7 +263,10 @@ public final class SmokeRunner extends Instrumentation {
             note("earned-motion="+firstMs.get()+"->"+lastMs.get());
             result.putBoolean("motionAfterRetry",retries>0);
             if(retries>0)result.putString("failure","initial-playback-failed");
-            else code=Activity.RESULT_OK;
+            else {
+                if(mode.equals("switch"))testChangeLine();
+                code=Activity.RESULT_OK;
+            }
         } catch(Exception e) {
             note("failed "+e.getClass().getSimpleName());
             result.putString("failure",e instanceof IllegalStateException?e.getMessage():e.getClass().getSimpleName());
