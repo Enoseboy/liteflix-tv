@@ -24,6 +24,15 @@
 
 如选择/调整依赖或版本，记录在版本分支 `docs/` 并说明原因。参考项目（Jellyfin / Kodi / Nova）的代码和资源不得直接复制。
 
+### 1.1 发布流水线与签名约定（已配置）
+
+- 仓库 Secrets `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD` 已配置（2026-12-16），使用与手机版一致的 LiteFlix 正式签名，keystore alias 为 `liteflix`，证书 SHA-256 为 `1ca02f6a155fcfc4a07c6b980ad928edf8bd44cdb4dc39d67d46297610906a73`。密钥和密码不写入仓库或日志；后续升级保持同一签名。
+- `.github/workflows/release-tv.yml` 已提交到 `main` 和 `v0.1.0` 分支；`scripts/update_tv_release.py` 负责写 `latest.json` 与 `versions.json`。
+- 发版方式：在版本分支（如 `v0.1.0`）手动触发 `TV Release`，或从 `main` 触发并在 `source_branch` 填 `v0.1.0`。分支缺少 `docs/qa/v<版本>.md` 时流水线会拒绝发版，先把 QA 记录提交到版本分支。
+- 流水线执行 `./gradlew --no-daemon :app:assembleRelease`，只接受 `app/build/outputs/apk/release/` 下已签名（文件名不含 `unsigned`）的 APK，并用 `apksigner` 校验签名后上传 artifact，然后把 `apk/LiteFlix-TV-v<version>.apk`、`latest.json`、`versions.json` 提交到 `main`。版本分支源码不移动、不被覆盖。
+- **Gradle 签名契约**：`app/build.gradle.kts` 的 release signingConfig 必须读取以下环境变量：`TV_KEYSTORE_FILE`（临时 keystore 路径）、`TV_KEYSTORE_PASSWORD`、`TV_KEY_ALIAS`（流水线设为 `liteflix`）、`TV_KEY_PASSWORD`（与 store 密码相同）。未正确配置签名时 `assembleRelease` 可能只出 unsigned APK，流水线会直接失败并给出提示。
+- 工作流文件、发布脚本和 Secrets 已由 owner/助手配置完成；Dot 不需要再改 workflow，只需让工程遵守上述签名环境变量契约。
+
 ## 2. 版本分支目录建议
 
 ```text
@@ -43,6 +52,8 @@ v0.1.0/
     src/main/res/    # Leanback banner、图标、主题、字符串
     src/test/        # JVM 单元测试
     src/androidTest/ # 仪器测试/焦点测试（如启用）
+  scripts/update_tv_release.py
+  .github/workflows/release-tv.yml
   docs/
     qa/v0.1.0.md     # 每轮模拟器/真机证据
     OWNER_ACTIONS.md
@@ -53,8 +64,8 @@ v0.1.0/
 ### M1：工程脚手架与构建
 
 - 在 `v0.1.0` 分支建立可重复构建的 Gradle 工程、Gradle Wrapper、`app.liteflix.tv` 清单、TV Leanback 入口与 320×180 banner、深色主题、签名注入。
-- 确认 Android TV 模拟器/真机可安装启动；`assembleDebug` 可出包；有签名材料时 `assembleRelease` 可出包（无签名时不要伪造，记录 owner 待办）。
-- 建议 GitHub Actions workflow 由 Dot 先写好放在分支文档/PR，如仓库令牌无 Workflows 权限则请 owner 网页提交；详见 `OWNER_ACTIONS.md`。
+- 确认 Android TV 模拟器/真机可安装启动；`assembleDebug` 可出包；按 1.1 节的签名环境变量契约配置 `assembleRelease`，本地无签名材料时用测试签名调试，不要伪造正式签名，正式包由 `TV Release` 流水线产出。
+- 发布 workflow 已就绪（见 1.1 节）；Dot 在工程中落实签名环境变量读取，确保 `:app:assembleRelease` 输出已签名 APK。
 
 **验收**：空壳 App 在 Android TV 模拟器从 Leanback 桌面启动，显示深色首页骨架和左侧导航；手机仓库未被改动。
 
@@ -77,9 +88,10 @@ v0.1.0/
   - 行边界不穿透到无关按钮；隐藏/禁用元素不可聚焦；弹窗焦点闭环并恢复；
   - 页面数据刷新后按稳定 id 恢复焦点。
 - 海报卡片：2:3 比例、按显示尺寸选图、无图文字占位、加载失败重试/占位、焦点态（描边 + 轻微放大 + 标题可读）。
-- 首屏主视觉/轮播按《UI 规范》第 5 节实现“合格高清横图才使用”和“文字 + 海报卡片”降级；准备两类夹具：真实高清横图 vs 只有小海报/低清图，后者绝不全屏拉伸。
+- 首页主视觉轮播按《UI 规范》第 5 节实现“合格高清横图才使用”和“文字 + 海报卡片”降级；准备两类夹具：真实高清横图 vs 只有小海报/低清图，后者绝不全屏拉伸。
+- 首页主视觉轮播支持遥控左右翻页：聚焦主视觉时左右键翻页（首尾循环、每次一页、页指示同步、手动翻页重置自动轮播计时），确定进当前精选详情，下键进第一行记住的海报；从详情返回落回原轮播页；主视觉不拆多个焦点按钮，不与内容行左右换片串键。
 
-**验收**：模拟器用纯遥控器验证左右换片、上下换排、左栏分组、详情返回原海报、焦点不扫无关按钮；截图对比高清横图与降级版式。
+**验收**：模拟器用纯遥控器验证主视觉轮播左右翻页/页指示/确定进详情/返回原轮播页，以及左右换片、上下换排、左栏分组、详情返回原海报、焦点不扫无关按钮；截图对比高清横图与降级版式。
 
 ### M4：完整片库与搜索
 
@@ -107,7 +119,7 @@ v0.1.0/
   - 若条件允许补 Compose UI/仪器测试；至少用 1080p Android TV 模拟器跑 `adb shell input keyevent` 遥控脚本和截图；
   - 有真实 Android TV/盒子时做安装、桌面启动、纯遥控器全流程、合成 1080p 流长播（10–15 分钟）、断网恢复、后台恢复验证；没有真机就明确标注“仅模拟器”。
 - 写 `docs/qa/v0.1.0.md`：每个验收项的结果、截图路径、测试命令、未测项。
-- 构建签名 APK；按 `OWNER_ACTIONS.md` 处理 CI/Secrets；将 `LiteFlix-TV-v0.1.0.apk` 归档到 `main/apk/`，更新 `main/latest.json` 与 `main/versions.json`，在 `v0.1.0` 分支保留完整源码与测试记录。
+- 在 `v0.1.0` 分支提交 QA 记录后，手动触发 `TV Release` workflow（详见 1.1 节）；由流水线构建签名 APK、校验签名、归档 `main/apk/LiteFlix-TV-v0.1.0.apk` 并更新 `main/latest.json` 与 `main/versions.json`，`v0.1.0` 分支保留完整源码与测试记录。若本次因 Secrets/Gradle 配置失败，记清楚原因，不要伪造已发布。
 
 **验收**：APK 可在 Android TV 模拟器/真机安装并从 Leanback 桌面启动；UI 规范第 10 节逐项勾选；未通过/未测项如实列在 QA 记录。
 
@@ -122,11 +134,12 @@ v0.1.0/
   "size": 12345678,
   "url": "https://raw.githubusercontent.com/Enoseboy/liteflix-tv/main/apk/LiteFlix-TV-v0.1.0.apk",
   "notes": "独立 TV 界面首版",
-  "updated": "2026-12-16"
+  "updated": "2026-12-16",
+  "branch": "v0.1.0"
 }
 ```
 
-`main/versions.json` 记录版本索引：`version`、`branch`、`date`、`status`、`apk`、`qa`（对应版本分支测试记录路径）。
+`main/versions.json` 记录版本索引：`version`、`versionCode`、`branch`、`date`、`status`、`apk`、`size`、`qa`（对应版本分支测试记录路径）。发版脚本 `scripts/update_tv_release.py` 负责写入这两个文件并保留历史版本。
 
 ## 5. 连续执行与红线
 

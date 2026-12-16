@@ -2,15 +2,18 @@
 
 > Dot 遇到以下事项时写入本清单并继续做不依赖它们的工作，不要停整轮。
 
-## v0.1.0 需要 owner 处理
+## 已完成（2026-12-16，owner 授权后由助手执行）
 
-1. **给 `Enoseboy/liteflix-tv` 配置签名 Secrets**
-   - 名称沿用手机仓库：`KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`。
-   - 可以使用手机仓库同一份 LiteFlix 签名密钥（两个包名不同，可共存；以后 TV 版升级都沿用同一密钥），也可以单独生成 TV 签名密钥；一经确定不能更换，否则老用户无法覆盖升级。
-   - 密钥文件与密码只放 GitHub Secrets，不进仓库。
-2. **如令牌无 Workflows 权限，由 owner 在网页提交 TV 发布 workflow**
-   - Dot 在 `v0.1.0` 分支准备 `.github/workflows/release-tv.yml` 草稿及操作说明；如果推送被 GitHub 拒绝，把完整 YAML 放进 PR 描述或 `docs/OWNER_ACTIONS.md` 请 owner 网页提交。
-   - Workflow 职责：构建 `app.liteflix.tv` 签名 APK，归档到 `main` 的 `apk/LiteFlix-TV-v<版本>.apk`，更新 `main/latest.json` 与 `versions.json`，保留构建 artifact。
+1. **TV 仓库签名 Secrets 已配置**
+   - `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD` 已写入 `Enoseboy/liteflix-tv` 的 Actions Secrets；使用的是与手机版一致的 LiteFlix 正式签名（keystore alias `liteflix`，证书 SHA-256 `1ca02f6a155fcfc4a07c6b980ad928edf8bd44cdb4dc39d67d46297610906a73`）。
+   - 以后 TV 版升级沿用同一密钥，不要更换；密钥和密码只放 GitHub Secrets，不进仓库、不写日志。
+2. **TV 发布 workflow 已提交**
+   - `.github/workflows/release-tv.yml` 与 `scripts/update_tv_release.py` 已提交到 `main` 和 `v0.1.0`。
+   - 在版本分支（如 `v0.1.0`）手动触发 `TV Release`（或从 `main` 触发并填 `source_branch=v0.1.0`）即可构建签名 APK、校验签名、归档 `main/apk/LiteFlix-TV-v<版本>.apk` 并更新 `main/latest.json` 与 `main/versions.json`。
+   - 流水线要求版本分支已提交 `docs/qa/v<版本>.md`；Gradle release 签名配置必须读取环境变量 `TV_KEYSTORE_FILE`、`TV_KEYSTORE_PASSWORD`、`TV_KEY_ALIAS`、`TV_KEY_PASSWORD`。
+
+## 仍需 owner / 后续确认
+
 3. **真实 Android TV / 盒子验证（如有设备）**
    - 用于最终确认 Leanback 桌面入口、真实遥控器键位、硬解 1080p、长播、断网恢复和官网 WebView 页面表现。
    - 如果当前没有真实设备：Dot 先用 1080p Android TV 模拟器完成验证并在 QA 文档明确标注“仅模拟器，真实电视硬件未测”。

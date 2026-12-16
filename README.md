@@ -8,9 +8,11 @@ LiteFlix 的独立 Android TV 客户端。**不是手机版网页的放大版**�
 
 ## 分支与版本规则
 
-- `main`：只放总览、设计规范、版本索引、发布用 `latest.json` 与归档 APK；不放正在开发的源码。
+- `main`：发布分支/默认页，只放总览、设计规范、版本索引、发布用 `latest.json` 与归档 APK；不放正在开发的源码。
 - 每个版本一条独立分支，例如 `v0.1.0`、`v0.1.1`。**源码、构建脚本、测试和每轮 QA 记录都提交在对应版本分支**。
 - 版本完成后从该分支构建签名 APK，归档到 `main` 的 `apk/`，并更新 `latest.json` 与 `versions.json`。
+- 发布 workflow（`.github/workflows/release-tv.yml`）在版本分支手动触发（或从 `main` 填 `source_branch=v0.1.0`）；Secrets `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` 已配置好。工作流从版本分支构建签名 APK，只把 APK、`latest.json`、`versions.json` 写回 `main`，版本分支源码保持不动。
+- 不整包合并源码到 `main` 也能正常发版；是否把 `v0.1.0` 源码合并到 `main` 是可选的 Git 操作，当前制度下 `main` 只放发布物，不建议混入开发源码。下一版从上一版本分支切出（如 `v0.1.1` 从 `v0.1.0`）。
 - 不要在本仓库引用、修改或提交手机仓库 `Enoseboy/liteflix-catalog` 的源码；只读取它的线上 JSON 数据。
 
 ## 数据契约
