@@ -1,0 +1,232 @@
+{
+  "schema": 1,
+  "scope": {
+    "device": "AOSP TV on x86 / API 30 / 1920x1080",
+    "cpu": "TCG software emulation (no KVM); installed debug packages; no manual ART compilation before these three tests",
+    "source": "debug packaged synthetic media only",
+    "dayUtc": "2026-12-16",
+    "externalPageLoaded": false,
+    "realChannelTested": false,
+    "hardwareTvTested": false,
+    "b08ArtAfterRun": "run-from-apk",
+    "diagnosticTimeout": false,
+    "physicalRemoteTested": false
+  },
+  "packages": {
+    "B07": {
+      "sha256": "bd733f5a1815adaf6e2b185a1ffb057d8796569f7a6698af6781761621b76a9b",
+      "testSha256": "6b3328ad3233f0fa5aece9400100a83c97b9835bdce39b64094c3fa799a33e8a"
+    },
+    "B08": {
+      "sha256": "1e59535d82a9235a7210336cb232e96560f7f48764d3009c7bf323ea96400a7e",
+      "testSha256": "0c634c29939c3571ed371b8e2bb4fb260581356a60da840b733fb8afcf5c34f9"
+    }
+  },
+  "runs": [
+    {
+      "build": "B07",
+      "result": {
+        "failure": "no-earned-motion",
+        "firstMs": -1,
+        "laterMs": -1,
+        "manualRetries": 2,
+        "mode": "player2",
+        "previousMs": -1,
+        "wallMs": 210123,
+        "code": 0
+      },
+      "events": [
+        {
+          "utc": "17:01:55.189",
+          "event": "player2 +156ms starting prior=-1"
+        },
+        {
+          "utc": "17:02:05.130",
+          "event": "player2 +10069ms entered-player"
+        },
+        {
+          "utc": "17:02:05.260",
+          "event": "player-window-ready graceMs=18000"
+        },
+        {
+          "utc": "17:02:15.871",
+          "event": "prepared line=0 episode=2"
+        },
+        {
+          "utc": "17:02:34.284",
+          "event": "fallback cause=长时间没有画面 from=0 to=1"
+        },
+        {
+          "utc": "17:02:36.217",
+          "event": "prepared line=1 episode=2"
+        },
+        {
+          "utc": "17:02:56.731",
+          "event": "prepared line=1 episode=2"
+        },
+        {
+          "utc": "17:02:56.737",
+          "event": "player2 +61707ms dpad-retry=1"
+        },
+        {
+          "utc": "17:03:14.818",
+          "event": "fallback cause=长时间没有画面 from=1 to=0"
+        },
+        {
+          "utc": "17:03:16.367",
+          "event": "prepared line=0 episode=2"
+        },
+        {
+          "utc": "17:03:35.903",
+          "event": "prepared line=0 episode=2"
+        },
+        {
+          "utc": "17:03:35.911",
+          "event": "player2 +100880ms dpad-retry=2"
+        },
+        {
+          "utc": "17:03:54.208",
+          "event": "fallback cause=长时间没有画面 from=0 to=1"
+        },
+        {
+          "utc": "17:03:55.949",
+          "event": "prepared line=1 episode=2"
+        },
+        {
+          "utc": "17:05:25.142",
+          "event": "player2 +210106ms failed IllegalStateException"
+        }
+      ],
+      "runtime": {
+        "slowMethodVerificationLogs": 62,
+        "maxLoggedSlowMethodMs": 950.57
+      }
+    },
+    {
+      "build": "B08",
+      "result": {
+        "firstMs": -1,
+        "laterMs": -1,
+        "mode": "pages",
+        "noWebViewCreated": true,
+        "rejectedTickets": 2,
+        "unchangedHistory": true,
+        "wallMs": 42160,
+        "code": -1
+      },
+      "events": [
+        {
+          "utc": "17:11:32.405",
+          "event": "pages +24451ms denied-page-attempt=1"
+        },
+        {
+          "utc": "17:11:49.955",
+          "event": "pages +42030ms denied-page-attempt=2"
+        }
+      ]
+    },
+    {
+      "build": "B08",
+      "result": {
+        "failure": "no-earned-motion",
+        "firstMs": -1,
+        "laterMs": -1,
+        "manualRetries": 2,
+        "mode": "player2",
+        "previousMs": -1,
+        "wallMs": 207275,
+        "code": 0
+      },
+      "events": [
+        {
+          "utc": "17:13:55.435",
+          "event": "player2 +104ms starting prior=-1"
+        },
+        {
+          "utc": "17:14:02.602",
+          "event": "player2 +7270ms entered-player"
+        },
+        {
+          "utc": "17:14:02.944",
+          "event": "player-window-ready graceMs=18000"
+        },
+        {
+          "utc": "17:14:16.014",
+          "event": "prepared line=0 episode=2 setupMs=4753"
+        },
+        {
+          "utc": "17:14:34.150",
+          "event": "timeout phase=start line=0 elapsedMs=18247"
+        },
+        {
+          "utc": "17:14:34.151",
+          "event": "fallback cause=长时间没有画面 from=0 to=1"
+        },
+        {
+          "utc": "17:14:35.390",
+          "event": "prepared line=1 episode=2 setupMs=746"
+        },
+        {
+          "utc": "17:14:53.393",
+          "event": "timeout phase=start line=1 elapsedMs=18185"
+        },
+        {
+          "utc": "17:14:54.746",
+          "event": "prepared line=1 episode=2 setupMs=434"
+        },
+        {
+          "utc": "17:14:54.753",
+          "event": "player2 +59422ms dpad-retry=1"
+        },
+        {
+          "utc": "17:15:12.846",
+          "event": "timeout phase=start line=1 elapsedMs=18210"
+        },
+        {
+          "utc": "17:15:12.847",
+          "event": "fallback cause=长时间没有画面 from=1 to=0"
+        },
+        {
+          "utc": "17:15:13.656",
+          "event": "prepared line=0 episode=2 setupMs=560"
+        },
+        {
+          "utc": "17:15:31.598",
+          "event": "timeout phase=start line=0 elapsedMs=18019"
+        },
+        {
+          "utc": "17:15:33.277",
+          "event": "prepared line=0 episode=2 setupMs=457"
+        },
+        {
+          "utc": "17:15:33.279",
+          "event": "player2 +97947ms dpad-retry=2"
+        },
+        {
+          "utc": "17:15:52.927",
+          "event": "timeout phase=start line=0 elapsedMs=19739"
+        },
+        {
+          "utc": "17:15:52.927",
+          "event": "fallback cause=长时间没有画面 from=0 to=1"
+        },
+        {
+          "utc": "17:15:55.111",
+          "event": "prepared line=1 episode=2 setupMs=1153"
+        },
+        {
+          "utc": "17:16:12.967",
+          "event": "timeout phase=start line=1 elapsedMs=18055"
+        },
+        {
+          "utc": "17:17:22.605",
+          "event": "player2 +207274ms failed IllegalStateException"
+        }
+      ],
+      "runtime": {
+        "slowMethodVerificationLogs": 86,
+        "maxLoggedSlowMethodMs": 953.49
+      }
+    }
+  ]
+}

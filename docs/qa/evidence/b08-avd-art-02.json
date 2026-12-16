@@ -1,0 +1,330 @@
+{
+  "schema": 2,
+  "scope": {
+    "device": "AOSP TV on x86 / API 30 / 1920x1080",
+    "cpu": "TCG software emulation (no KVM); same AVD / same paired debug APKs as B08 default, target-only ART verify before this control",
+    "source": "debug packaged synthetic media only",
+    "dayUtc": "2026-12-16",
+    "externalPageLoaded": false,
+    "realChannelTested": false,
+    "hardwareTvTested": false,
+    "b08ArtAfterRun": "run-from-apk",
+    "diagnosticTimeout": false,
+    "physicalRemoteTested": false,
+    "art": "x86 verify",
+    "startupLineBudgetMs": 18000,
+    "artCompilerReportedSeconds": 539.652,
+    "applicationChanged": false,
+    "artFilterPreControl": "run-from-apk",
+    "productionPackage": false,
+    "updatedDeviceSettings": false,
+    "appPackage": "app.liteflix.tv.debug"
+  },
+  "packages": {
+    "B08": {
+      "sha256": "1e59535d82a9235a7210336cb232e96560f7f48764d3009c7bf323ea96400a7e",
+      "testSha256": "0c634c29939c3571ed371b8e2bb4fb260581356a60da840b733fb8afcf5c34f9"
+    }
+  },
+  "runs": [
+    {
+      "build": "B08",
+      "result": {
+        "firstMs": 333,
+        "laterMs": 4458,
+        "mode": "player2",
+        "motionAfterRetry": false,
+        "previousMs": -1,
+        "wallMs": 54489,
+        "code": -1
+      },
+      "events": [
+        {
+          "utc": "17:29:19.458",
+          "event": "player2 +37ms starting prior=-1"
+        },
+        {
+          "utc": "17:29:24.474",
+          "event": "player2 +5053ms entered-player"
+        },
+        {
+          "utc": "17:29:24.789",
+          "event": "player-window-ready graceMs=18000"
+        },
+        {
+          "utc": "17:29:28.898",
+          "event": "prepared line=0 episode=2 setupMs=985"
+        },
+        {
+          "utc": "17:29:39.595",
+          "event": "video-decoder-ready line=0 elapsedMs=10768 initMs=1532"
+        },
+        {
+          "utc": "17:29:42.399",
+          "event": "first-frame line=0 episode=2 start=0 elapsedMs=13572"
+        },
+        {
+          "utc": "17:29:46.235",
+          "event": "motion-confirmed ms=333 1280x720 elapsedMs=17408"
+        },
+        {
+          "utc": "17:29:46.541",
+          "event": "player2 +27120ms first-earned=333"
+        },
+        {
+          "utc": "17:30:13.908",
+          "event": "player2 +54485ms earned-motion=333->4458"
+        }
+      ],
+      "runtime": {
+        "slowMethodVerificationLogs": 0,
+        "maxLoggedSlowMethodMs": 0
+      }
+    },
+    {
+      "build": "B08",
+      "result": {
+        "firstMs": 1916,
+        "laterMs": 5208,
+        "mode": "switch",
+        "motionAfterRetry": false,
+        "previousMs": 1750,
+        "switchConfirmed": true,
+        "switchFirstEarnedMs": 5083,
+        "switchFromPositionMs": 4930,
+        "switchedToBackup": false,
+        "wallMs": 76348,
+        "code": -1
+      },
+      "events": [
+        {
+          "utc": "17:30:57.992",
+          "event": "switch +61ms starting prior=1750"
+        },
+        {
+          "utc": "17:31:02.722",
+          "event": "switch +4788ms entered-player"
+        },
+        {
+          "utc": "17:31:03.093",
+          "event": "player-window-ready graceMs=18000"
+        },
+        {
+          "utc": "17:31:06.538",
+          "event": "prepared line=0 episode=2 setupMs=636"
+        },
+        {
+          "utc": "17:31:18.263",
+          "event": "video-decoder-ready line=0 elapsedMs=11742 initMs=2101"
+        },
+        {
+          "utc": "17:31:24.653",
+          "event": "timeout phase=start line=0 elapsedMs=18147"
+        },
+        {
+          "utc": "17:31:24.654",
+          "event": "fallback cause=长时间没有画面 from=0 to=1"
+        },
+        {
+          "utc": "17:31:27.346",
+          "event": "prepared line=1 episode=2 setupMs=529"
+        },
+        {
+          "utc": "17:31:32.450",
+          "event": "video-decoder-ready line=1 elapsedMs=5180 initMs=880"
+        },
+        {
+          "utc": "17:31:38.775",
+          "event": "first-frame line=1 episode=2 start=1750 elapsedMs=11508"
+        },
+        {
+          "utc": "17:31:40.749",
+          "event": "motion-confirmed ms=1916 640x360 elapsedMs=13479"
+        },
+        {
+          "utc": "17:31:41.223",
+          "event": "switch +43292ms first-earned=1916"
+        },
+        {
+          "utc": "17:31:53.570",
+          "event": "switch +55639ms earned-motion=1916->4930"
+        },
+        {
+          "utc": "17:31:54.283",
+          "event": "pause"
+        },
+        {
+          "utc": "17:31:59.304",
+          "event": "prepared line=0 episode=2 setupMs=749"
+        },
+        {
+          "utc": "17:32:00.268",
+          "event": "play"
+        },
+        {
+          "utc": "17:32:02.910",
+          "event": "video-decoder-ready line=0 elapsedMs=2643 initMs=1108"
+        },
+        {
+          "utc": "17:32:11.218",
+          "event": "first-frame line=0 episode=2 start=4930 elapsedMs=10950"
+        },
+        {
+          "utc": "17:32:13.593",
+          "event": "motion-confirmed ms=5083 1280x720 elapsedMs=13325"
+        },
+        {
+          "utc": "17:32:14.278",
+          "event": "switch +76347ms confirmed-target-line paused-at=4930 next-earned=5083"
+        }
+      ],
+      "runtime": {
+        "slowMethodVerificationLogs": 0,
+        "maxLoggedSlowMethodMs": 0
+      }
+    },
+    {
+      "build": "B08",
+      "result": {
+        "failure": "no-earned-motion",
+        "firstMs": 250,
+        "laterMs": 250,
+        "manualRetries": 2,
+        "mode": "player1",
+        "previousMs": -1,
+        "wallMs": 204891,
+        "code": 0
+      },
+      "events": [
+        {
+          "utc": "17:32:41.706",
+          "event": "player1 +53ms starting prior=-1"
+        },
+        {
+          "utc": "17:32:46.527",
+          "event": "player1 +4874ms entered-player"
+        },
+        {
+          "utc": "17:32:46.940",
+          "event": "player-window-ready graceMs=18000"
+        },
+        {
+          "utc": "17:32:52.961",
+          "event": "prepared line=0 episode=1 setupMs=1953"
+        },
+        {
+          "utc": "17:32:58.690",
+          "event": "video-decoder-ready line=0 elapsedMs=5791 initMs=2218"
+        },
+        {
+          "utc": "17:33:03.657",
+          "event": "first-frame line=0 episode=1 start=0 elapsedMs=10740"
+        },
+        {
+          "utc": "17:33:05.515",
+          "event": "motion-confirmed ms=250 1920x1080 elapsedMs=12585"
+        },
+        {
+          "utc": "17:33:06.158",
+          "event": "player1 +24505ms first-earned=250"
+        },
+        {
+          "utc": "17:33:24.631",
+          "event": "timeout phase=motion line=0 elapsedMs=31733"
+        },
+        {
+          "utc": "17:33:24.636",
+          "event": "fallback cause=长时间没有画面 from=0 to=1"
+        },
+        {
+          "utc": "17:33:29.357",
+          "event": "prepared line=1 episode=1 setupMs=1683"
+        },
+        {
+          "utc": "17:33:44.383",
+          "event": "video-decoder-ready line=1 elapsedMs=15151 initMs=1444"
+        },
+        {
+          "utc": "17:33:47.386",
+          "event": "timeout phase=start line=1 elapsedMs=18153"
+        },
+        {
+          "utc": "17:33:52.162",
+          "event": "prepared line=1 episode=1 setupMs=758"
+        },
+        {
+          "utc": "17:33:52.186",
+          "event": "player1 +70533ms dpad-retry=1"
+        },
+        {
+          "utc": "17:34:10.161",
+          "event": "timeout phase=start line=1 elapsedMs=18179"
+        },
+        {
+          "utc": "17:34:10.161",
+          "event": "fallback cause=长时间没有画面 from=1 to=0"
+        },
+        {
+          "utc": "17:34:11.818",
+          "event": "prepared line=0 episode=1 setupMs=560"
+        },
+        {
+          "utc": "17:34:24.745",
+          "event": "video-decoder-ready line=0 elapsedMs=13062 initMs=1468"
+        },
+        {
+          "utc": "17:34:29.835",
+          "event": "timeout phase=start line=0 elapsedMs=18164"
+        },
+        {
+          "utc": "17:34:35.806",
+          "event": "prepared line=0 episode=1 setupMs=675"
+        },
+        {
+          "utc": "17:34:35.812",
+          "event": "player1 +114160ms dpad-retry=2"
+        },
+        {
+          "utc": "17:34:48.525",
+          "event": "video-decoder-ready line=0 elapsedMs=12778 initMs=1076"
+        },
+        {
+          "utc": "17:34:53.765",
+          "event": "timeout phase=start line=0 elapsedMs=18018"
+        },
+        {
+          "utc": "17:34:53.766",
+          "event": "fallback cause=长时间没有画面 from=0 to=1"
+        },
+        {
+          "utc": "17:34:59.991",
+          "event": "prepared line=1 episode=1 setupMs=2203"
+        },
+        {
+          "utc": "17:35:17.602",
+          "event": "video-decoder-ready line=1 elapsedMs=18163 initMs=1819"
+        },
+        {
+          "utc": "17:35:17.695",
+          "event": "timeout phase=start line=1 elapsedMs=18255"
+        },
+        {
+          "utc": "17:36:06.535",
+          "event": "player1 +204882ms failed IllegalStateException"
+        }
+      ],
+      "runtime": {
+        "slowMethodVerificationLogs": 1,
+        "maxLoggedSlowMethodMs": 143.28
+      }
+    }
+  ],
+  "storageDifference": {
+    "previousInMemoryMs": 4458,
+    "nextColdReadMs": 1750,
+    "differenceMs": 2708,
+    "exitSignal": 9,
+    "causeConfirmed": false,
+    "normalBackTested": false
+  }
+}

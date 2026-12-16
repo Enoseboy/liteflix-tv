@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "scope": {
+    "device": "AOSP TV on x86 / API 30 / 1920x1080",
+    "cpu": "TCG software emulation (no KVM); installed B11, no package compile command for B11",
+    "source": "debug packaged synthetic media only",
+    "dayUtc": "2026-12-16",
+    "externalPageLoaded": false,
+    "realChannelTested": false,
+    "hardwareTvTested": false,
+    "b08ArtAfterRun": "run-from-apk",
+    "diagnosticTimeout": false,
+    "physicalRemoteTested": false,
+    "art": "x86 run-from-apk after both tests",
+    "startupLineBudgetMs": 18000,
+    "applicationChanged": false,
+    "productionPackage": false,
+    "updatedDeviceSettings": false,
+    "appPackage": "app.liteflix.tv.debug",
+    "recordingNote": "Only VOD position probes populate firstMs and laterMs. These two runs intentionally have no VOD observer."
+  },
+  "packages": {
+    "B11": {
+      "sha256": "fce6aa6f8359383d62937706507acaffc133f51ab78d1aba831a9fb883587e3d",
+      "testSha256": "a3ec4b8c76abf321943237382587e4278ef9c082100f8181ad329a4df7c316da"
+    }
+  },
+  "runs": [
+    {
+      "build": "B11",
+      "result": {
+        "crossEpisodeNext": true,
+        "crossEpisodePrevious": true,
+        "firstMs": -1,
+        "focusAndBack": true,
+        "laterMs": -1,
+        "mode": "gestures",
+        "playbackTested": false,
+        "settingsBadgesChanged": true,
+        "wallMs": 24763,
+        "code": -1
+      },
+      "events": [
+        {
+          "utc": "17:37:40.213",
+          "event": "player-window-ready graceMs=18000"
+        },
+        {
+          "utc": "17:37:49.044",
+          "event": "prepared line=0 episode=2 setupMs=2924"
+        },
+        {
+          "utc": "17:37:49.157",
+          "event": "pause"
+        },
+        {
+          "utc": "17:37:54.002",
+          "event": "prepared line=0 episode=1 setupMs=2236"
+        },
+        {
+          "utc": "17:37:54.149",
+          "event": "pause"
+        },
+        {
+          "utc": "17:37:57.061",
+          "event": "prepared line=0 episode=2 setupMs=233"
+        },
+        {
+          "utc": "17:37:57.171",
+          "event": "pause"
+        }
+      ],
+      "runtime": {
+        "slowMethodVerificationLogs": 17,
+        "maxLoggedSlowMethodMs": 324.03
+      }
+    },
+    {
+      "build": "B11",
+      "result": {
+        "A": true,
+        "B": true,
+        "firstMs": -1,
+        "laterMs": -1,
+        "mode": "live",
+        "networkChannel": false,
+        "returnA": true,
+        "unchangedHistory": true,
+        "wallMs": 78996,
+        "code": -1
+      },
+      "events": [
+        {
+          "utc": "17:38:30.045",
+          "event": "player-window-ready graceMs=18000"
+        },
+        {
+          "utc": "17:38:35.598",
+          "event": "local-live channel=1 prepared"
+        },
+        {
+          "utc": "17:38:46.867",
+          "event": "local-live channel=1 first-frame ms=11368"
+        },
+        {
+          "utc": "17:38:50.562",
+          "event": "local-live channel=1 motion-confirmed ptsUs=8333333 elapsedMs=15061"
+        },
+        {
+          "utc": "17:38:51.037",
+          "event": "local-live channel=1 verified-motion us=1000000 elapsedMs=15535"
+        },
+        {
+          "utc": "17:38:51.441",
+          "event": "live +25813ms A advancing; down to B"
+        },
+        {
+          "utc": "17:38:54.558",
+          "event": "local-live channel=2 prepared"
+        },
+        {
+          "utc": "17:38:59.749",
+          "event": "local-live channel=2 first-frame ms=5362"
+        },
+        {
+          "utc": "17:39:01.118",
+          "event": "local-live channel=2 motion-confirmed ptsUs=8250000 elapsedMs=6731"
+        },
+        {
+          "utc": "17:39:18.089",
+          "event": "local-live channel=2 verified-motion us=1041667 elapsedMs=23700"
+        },
+        {
+          "utc": "17:39:18.623",
+          "event": "live +52995ms B advancing; pause and select A"
+        },
+        {
+          "utc": "17:39:21.810",
+          "event": "local-live channel=1 prepared"
+        },
+        {
+          "utc": "17:39:24.890",
+          "event": "local-live channel=1 first-frame ms=3295"
+        },
+        {
+          "utc": "17:39:27.069",
+          "event": "local-live channel=1 motion-confirmed ptsUs=8750000 elapsedMs=5473"
+        },
+        {
+          "utc": "17:39:29.307",
+          "event": "local-live channel=1 verified-motion us=1166667 elapsedMs=7706"
+        },
+        {
+          "utc": "17:39:44.623",
+          "event": "live +78988ms local A-B-A / no VOD history"
+        }
+      ],
+      "runtime": {
+        "slowMethodVerificationLogs": 4,
+        "maxLoggedSlowMethodMs": 162.17
+      }
+    }
+  ]
+}
