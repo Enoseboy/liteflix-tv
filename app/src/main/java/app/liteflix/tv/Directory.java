@@ -33,6 +33,10 @@ final class Directory {
         CatalogRepository.Snapshot s=current.state;
         return s!=null && s.contains(id);
     }
+    app.liteflix.tv.data.OfficialPage officialPage(String id) {
+        CatalogRepository.Snapshot s=current.state;
+        return s!=null && Policy.id(id) && id.startsWith("live:") ? s.officialPage(id) : null;
+    }
     List<String> episodes(String id) {
         if(!Policy.id(id)) return Collections.emptyList();
         List<String> local=BundledSamples.episodes(id);

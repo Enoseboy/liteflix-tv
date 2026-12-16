@@ -263,7 +263,21 @@ public final class MainActivity extends Activity {
         return true;
     }
 
-    /** Arguments are validated here AND upon entering PlayerActivity. No URL parameter exists. */
+    private boolean requestOfficialPage(WebView owner,String id) {
+        if (!resumed || closing || owner==null || owner!=web || directory.officialPage(id)==null
+                || !opening.compareAndSet(false,true))return false;
+        boolean queued=main.post(() -> {
+            if (closing || !resumed || owner!=web) { opening.set(false); return; }
+            if (!OfficialPageActivity.launch(this,directory,id)) {
+                opening.set(false);
+                Toast.makeText(this,"官网入口已变化或暂不可用，请稍后重试",Toast.LENGTH_SHORT).show();
+            }
+        });
+        if(!queued)opening.set(false);
+        return queued;
+    }
+
+    /** Arguments are validated here AND upon entering protected activities. No URL parameter exists. */
     public final class Bridge {
         private final WebView owner;
         Bridge(WebView origin){owner=origin;}
@@ -285,6 +299,9 @@ public final class MainActivity extends Activity {
         @androidx.media3.common.util.UnstableApi
         @JavascriptInterface public boolean play(String id,String episode) {
             return !inactive() && requestPlay(owner,id,episode);
+        }
+        @JavascriptInterface public boolean openOfficialPage(String id) {
+            return !inactive() && requestOfficialPage(owner,id);
         }
         @JavascriptInterface public boolean toggleFavorite(String id) {
             return resumed && !inactive() && directory.contains(id) && library.toggle(id);

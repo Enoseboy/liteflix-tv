@@ -468,8 +468,20 @@
       }
       return;
     }
+    if(kind==='live'){
+      const groups=M.unique(list.map(x=>x.genre).filter(Boolean));
+      const value=filters.get('live')||'';
+      const selected=groups.includes(value)?value:'';
+      // Use numeric focus keys. A channel group's label is data, not a navigation identifier.
+      const names=['',...groups];
+      if(groups.length)chips('channels',names.map((name,i)=>[String(i),name||'全部频道']),
+        String(names.indexOf(selected)),key=>{filters.set('live',names[Number(key)]);pager.set('live',0);});
+      const matching=selected?list.filter(x=>x.genre===selected):list;
+      pageRows(view,'live',matching,selected||'频道清单');
+      return;
+    }
     const group=el('div','actions filters');
-    const fields=kind==='live'?[['genre','频道组']]:[['year','年份'],['country','地区']];
+    const fields=[['year','年份'],['country','地区']];
     const values=filters.get(kind)||{};
     for(const [key,label] of fields){
       const choices=M.unique(list.map(x=>x[key]).filter(Boolean)).sort();
@@ -492,7 +504,7 @@
       view.appendChild(group);
     }
     const matches=list.filter(x=>fields.every(([k])=>!values[k]||x[k]===values[k]));
-    pageRows(view,kind,matches,kind==='live'?'频道清单':kind==='all'?'全部片库':kind==='movies'?'完整电影片库':'完整剧集片库');
+    pageRows(view,kind,matches,kind==='all'?'全部片库':kind==='movies'?'完整电影片库':'完整剧集片库');
   }
   function localStatus(state,text){
     const message=state==='loading'?'正在同步目录，请稍候…':
@@ -807,8 +819,14 @@
       pageAt(Math.floor(episodes.indexOf(preferred)/pageSize),false);
       dialog.appendChild(group);
     }else {
-      play=button('pill primary',d.sample?'播放样片':d.type==='live'?'查看频道状态':'查看线路状态',
-        ()=>launch(preferred),d.sample?'play':null);
+      const website=state.kind==='web' && d.officialPage===true;
+      play=button('pill primary',website?'打开官网':d.sample?'播放样片':d.type==='live'?'查看频道状态':'查看线路状态',
+        ()=>{
+          if(!website){launch(preferred);return;}
+          if(typeof bridge.openOfficialPage==='function' && bridge.openOfficialPage(itemId)){
+            closeDetail();
+          }else notice.textContent='官网入口已变化或暂不可用。请返回频道列表刷新。';
+        },d.sample?'play':null);
       play.id='detail-play';collection.appendChild(play);
     }
     notice.textContent=state.note;

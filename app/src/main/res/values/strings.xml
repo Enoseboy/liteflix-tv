@@ -9,4 +9,8 @@
     <string name="player_starting">正在准备播放器…</string>
     <string name="player_info">%1$s　 第 %2$d 集　 ·　 %3$s　 ↓ 控制条</string>
     <string name="player_clock">%1$s　 ·　 第 %2$d 集　 %3$s / %4$s　 %5$s</string>
+    <string name="official_loading">%1$s  ·  %2$s  正在打开官网，返回键退出</string>
+    <string name="official_exit">%1$s  ·  返回键退出</string>
+    <string name="official_failure">%1$s\n按返回回到频道列表</string>
+    <string name="official_retry">%1$s\n按确定重试  ·  按返回回到频道列表</string>
 </resources>

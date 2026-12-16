@@ -176,6 +176,8 @@ public final class CatalogRepository {
         }
         /** O(1) catalog membership, independent of episode availability, grants or playback. */
         public boolean contains(String itemId) { return item(itemId) != null; }
+        /** Only native UI can consume this object. Compact DTOs contain a capability flag, never a URL. */
+        public OfficialPage officialPage(String id) { return OfficialPage.resolve(item(id)); }
         public List<String> episodeIds(String itemId) {
             CatalogData.Item item = item(itemId);
             return item == null ? Collections.emptyList() : item.episodes();

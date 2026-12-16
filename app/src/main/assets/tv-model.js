@@ -111,7 +111,8 @@
         description:summary||[genre,country].filter(Boolean).join('  ·  ')||'暂无简介',
         keywords:txt(row.keywords),index:fold([title,genre,country,date,txt(row.keywords)].join(' ')),
         sample:row.sample===true&&arr(model.debugIds).includes(id),
-        test:arr(model.debugIds).includes(id),routeKind:row.routeKind||'',restricted:row.restricted===true});
+        test:arr(model.debugIds).includes(id),routeKind:row.routeKind||'',restricted:row.restricted===true,
+        officialPage:type==='live' && row.routeKind==='PAGE' && row.restricted!==true && row.officialPage===true});
     }
     const data=Array.from(map.values());
     const lookup=ids=>unique(arr(ids)).map(id=>map.get(id)).filter(Boolean);
@@ -132,7 +133,9 @@
     if(d.sample) return {kind:'sample',label:'本地样片',note:'原创测试信号，只验证本地播放，不代表在线片源。'};
     if(d.type==='live') {
       if(d.restricted)return {kind:'rights',label:'需授权',note:'该频道需要额外访问条件，没有自动打开。'};
-      if(d.routeKind==='PAGE')return {kind:'web',label:'官网页面',note:'网页控制播放，当前未打开；网页不是直连直播流。'};
+      if(d.routeKind==='PAGE')return {kind:'web',label:d.officialPage?'官网入口':'官网待确认',note:d.officialPage?
+        '将在应用内独立打开该频道官网，不是直连直播。依赖脚本、登录或触控的页面可能无法观看。返回键回到这里。':
+        '官网入口暂未确认，没有自动打开。网页不等于可播放的直播线路。'};
       return {kind:'live',label:'直播目录',note:'频道资料已收录，直播线路尚未获准播放。'};
     }
     return {kind:'catalog',label:'片库资料',note:'已收录资料，暂无经确认的可用线路。'};

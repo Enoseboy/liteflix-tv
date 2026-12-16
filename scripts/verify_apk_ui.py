@@ -30,7 +30,11 @@ def synthetic():
     items=[{'id':'movie:'+str(i),'title':'剧场序曲 '+str(i),'type':'movies','date':str(2020+i%5),
             'genre':'电影','country':['CN','CA','US'][i%3],'summary':'纯本地测试 · '+str(i)} for i in range(55)]
     items[3]['title']='<img src=x onerror=alert(1)>'
-    items.append({'id':'live:zz','title':'频道状态','type':'live','routeKind':'PAGE'})
+    items.extend([
+        {'id':'live:zz','title':'频道状态','type':'live','genre':'主页','routeKind':'PAGE','officialPage':True},
+        {'id':'live:direct','title':'未确认直连','type':'live','genre':'其他','routeKind':'DIRECT','officialPage':True},
+        {'id':'live:locked','title':'受限','type':'live','genre':'其他','routeKind':'PAGE','restricted':True,'officialPage':True},
+        {'id':'live:unknown','title':'未知地址','type':'live','genre':'其他','routeKind':'PAGE'}])
     return {'schema':1,'items':items,'featured':[x['id'] for x in items[:12]],
             'rails':[{'id':'row'+str(i),'title':'测试分区'+str(i),'ids':[x['id'] for x in items[i:i+15]]}for i in range(4)]}
 sample={'id':'tv:lf-local-signal','title':'潮汐信号','keywords':'chaoxixinhao cxxh',
@@ -56,6 +60,8 @@ window.LiteFlixTV={
    for(const [s,n] of Object.entries(v.seasonCounts||{}))for(let i=1;i<=n;i++)eps.push('s'+s+':e'+i);
    return JSON.stringify(eps);},
  play:(id,ep)=>{window.calls.push(['play',id,ep]);return id==='tv:lf-local-signal';},
+ openOfficialPage:(...args)=>{window.calls.push(['official',...args]);return args.length===1 && !doc.blockOfficial &&
+   doc.items.some(v=>v.id===args[0]&&v.type==='live'&&v.routeKind==='PAGE'&&v.officialPage===true&&!v.restricted);},
  toggleFavorite:id=>{const fav=doc.library.favorites;const at=fav.indexOf(id);
    if(at>=0)fav.splice(at,1);else fav.push(id);return true;},
  forgetHistory:(id,ep)=>{doc.library.history=doc.library.history.filter(h=>h.itemId!==id||h.episodeId!==ep);return true;},
@@ -193,9 +199,39 @@ def discovery_check(p,data,w):
     assert grid_ids(p)==channels[:24]
     if channels:
         group(p,'live-0','D',5);detail_roundtrip(p)
+    official=[x['id'] for x in real if x['type']=='live' and x.get('officialPage') is True]
+    inspected=0
+    if official:
+        # Pinned snapshot: the first page contains all PAGE channels, before any direct rows.
+        # Leave the local document via a simulated ID-only handoff, never an HTTP request.
+        assert len(official)==16 and channels[:len(official)]==official
+        for i,ident in enumerate(official):
+            if i and i%6==0:key(p,'D','L','L','L','L','L')
+            elif i:key(p,'R')
+            assert state(p)['active']=='live|'+ident
+            key(p,'OK')
+            assert p.locator('#detail-play').text_content()=='打开官网'
+            assert len(p.evaluate('calls'))==i
+            key(p,'OK');p.evaluate('LiteFlixTVHome.returned()')
+            assert state(p)['active']=='live|'+ident and not state(p)['opened']
+            assert p.evaluate('calls')[-1]==['official',ident]
+            inspected+=1
+        assert state(p)['library']['history']==0
+        p.evaluate('calls.length=0')
+        group(p,'channels');key(p,'D')
     assert not any(a[0]=='play' and a[1] in channels for a in p.evaluate('calls'))
     shot(p,'channels-'+str(w))
-    if w==1920:assert_grid(p,channels)
+    groups=list(dict.fromkeys(x.get('genre','') for x in real if x['type']=='live' and x.get('genre')))
+    if w==1920:
+        assert_grid(p,channels)
+        group(p,'channels')
+        assert len(groups)+1==p.locator('[data-rail=channels] button').count()
+        for genre in groups:
+            key(p,'R','OK')
+            matching=[x['id'] for x in real if x['type']=='live' and x.get('genre')==genre]
+            assert_grid(p,matching)
+            group(p,'channels')
+            assert choice_visible(p,'channels')
     key(p,'B','D','R');assert state(p)['screen']=='mine'
     key(p,'OK');assert state(p)['screen']=='favorites'
     key(p,'B','R','OK');assert state(p)['screen']=='history'
@@ -211,7 +247,7 @@ def discovery_check(p,data,w):
     assert selected(p,'days')==date
     assert all(choice_visible(p,k) for k in ('years','months','days'))
     assert p.locator('#view').evaluate('s=>s.scrollWidth<=s.clientWidth+1')
-    log('discovery',viewport=w,allListPagesTraversed=(w==1920),movies=len(films),series=len(series),library=len(all_ids),live=len(channels),
+    log('discovery',viewport=w,liveGroups=len(groups),officialIdHandoffs=inspected,actualPageFetch=False,allListPagesTraversed=(w==1920),movies=len(films),series=len(series),library=len(all_ids),live=len(channels),
         ranks=rank_total,topics=len(topics),topicRowsTraversed=topic_total,calendarDate=date,
         unclassified=[n for n,v in data['sections'].items() if v['state']=='unclassified'],
         realPlaybackClaim=False,errorCount=0)
@@ -246,6 +282,36 @@ def sample_zones(p,w):
     assert state(p)['active']=='zone-library|all'
     assert not p.evaluate('calls')
     log('synthetic-zone-classification',viewport=w,ready=6,partialKnown=True,emptyStates=4,realCatalog=False)
+def sample_official_page(p,w):
+    key(p,'B','D','R');assert state(p)['screen']=='aggregate'
+    group(p,'aggregate');key(p,'R','OK','D','R','OK')
+    assert grid_ids(p)==['live:zz']
+    key(p,'D')
+    focus=state(p)['active'];assert focus=='live|live:zz',focus
+    key(p,'OK')
+    assert p.locator('#detail-play').text_content()=='打开官网'
+    assert p.evaluate('calls')==[], 'must not open a website just by opening details'
+    p.evaluate('testState.blockOfficial=true')
+    key(p,'OK')
+    assert state(p)['opened']=='live:zz'
+    assert '入口已变化' in p.locator('[role=status]').last.text_content()
+    p.evaluate("testState.blockOfficial=false;testState.revision+='ok';LiteFlixTVHome.changed()")
+    key(p,'OK');assert not state(p)['opened']
+    p.evaluate("LiteFlixTVHome.returned()")
+    assert state(p)['active']==focus and selected(p,'channels')=='1'
+    assert grid_ids(p)==['live:zz']
+    key(p,'U','R','OK','D')
+    group(p,'channels');key(p,'D','L','L')
+    for i,ident in enumerate(['live:direct','live:locked','live:unknown']):
+        if i:key(p,'R')
+        assert state(p)['active']=='live|'+ident
+        key(p,'OK','OK')
+        assert '频道状态' in p.locator('#detail-play').text_content()
+        key(p,'B')
+    assert p.evaluate('calls')==[['official','live:zz'],['official','live:zz']]
+    assert state(p)['library']['history']==0
+    log('official-page-id-only',viewport=w,originalFocus=True,blocked=3,noPlaybackHistory=True,
+        actualPageFetch=False,realCatalog=False)
 def case(browser,w,dpr,kind):
     data=readData() if kind=='catalog' else {'schema':1,'items':[],'rails':[],'featured':[]}
     if kind!='empty':
@@ -350,7 +416,7 @@ def case(browser,w,dpr,kind):
             key(p,'B')
             assert state(p)['query']=='cxxh'
     if kind=='catalog' and not a.catalog:
-        p.set_default_timeout(2500);sample_zones(p,w)
+        p.set_default_timeout(2500);sample_zones(p,w);sample_official_page(p,w)
     if kind=='catalog' and a.catalog and data.get('discovery'):
         p.set_default_timeout(2500);discovery_check(p,data,w)
     assert not errors and not blocked,(errors,blocked)

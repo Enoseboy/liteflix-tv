@@ -155,3 +155,38 @@ test('rankings preserve upstream order and topics stay complete beyond the home 
   assert.equal(m.discovery.topics[0].entries.length,70);
   assert.equal(m.rails[0].items.length,35);
 });
+
+test('official action requires explicit PAGE capability and never carries an address in the DTO',()=>{
+  const base={id:'live:abc',title:'测试',type:'live',routeKind:'PAGE',restricted:false,
+    url:'https://bad.invalid/',page:'https://bad.invalid/',officialPage:true};
+  for(const [override,opens] of [[{},true],[{restricted:true},false],[{officialPage:'true'},false],
+      [{routeKind:'DIRECT'},false],[{officialPage:1},false],[{type:'movies'},false]]){
+    const item=M.parseData({schema:1,items:[{...base,...override}]}).data[0];
+    assert.equal(item.officialPage,opens);
+    assert.equal(item.url,undefined);assert.equal(item.page,undefined);assert.equal(item.address,undefined);
+    if(opens)assert.equal(M.describe(item).kind,'web');
+    if(override.restricted)assert.equal(M.describe(item).kind,'rights');
+  }
+});
+test('official viewer is unexported, isolated and cannot execute scripts or break out',()=>{
+  const java=path.join(root,'app/src/main/java/app/liteflix/tv');
+  const read=name=>fs.readFileSync(path.join(java,name+'.java'),'utf8');
+  const viewer=read('OfficialPageActivity');
+  assert.doesNotMatch(viewer,/addJavascriptInterface|evaluateJavascript|setJavaScriptEnabled\(true\)|ACTION_VIEW|ACTION_SEND|Uri\.parse|loadData|\.proceed\(\)|setWebContentsDebuggingEnabled\(true\)/);
+  for(const option of ['JavaScriptEnabled','AllowFileAccess','AllowContentAccess','AllowFileAccessFromFileURLs',
+      'AllowUniversalAccessFromFileURLs','JavaScriptCanOpenWindowsAutomatically','DomStorageEnabled'])
+    assert.ok(viewer.includes('.set'+option+'(false)'));
+  assert.ok(viewer.includes('MIXED_CONTENT_NEVER_ALLOW'));
+  assert.ok(viewer.includes('setAcceptThirdPartyCookies(w,false)'));
+  assert.ok(viewer.includes('h.cancel()'));
+  assert.equal([...viewer.matchAll(/\.loadUrl\(/g)].length,1);
+  assert.ok(viewer.includes('w.loadUrl(page.address())'));
+  assert.ok(viewer.includes('!outstanding.compareAndSet(grant,null)'));
+  assert.ok(viewer.includes('selected.source.officialPage(selected.id)'));
+  const manifest=fs.readFileSync(path.join(root,'app/src/main/AndroidManifest.xml'),'utf8');
+  assert.match(manifest,/android:name="\.OfficialPageActivity"[^>]+android:exported="false"/);
+  const main=read('MainActivity');
+  assert.match(main,/@JavascriptInterface public boolean openOfficialPage\(String id\)/);
+  assert.doesNotMatch(main,/openOfficialPage\(String (url|uri|host|address)/);
+  assert.match(main,/directory\.officialPage\(id\)==null/);
+});

@@ -159,7 +159,7 @@ final class CatalogData {
                 URI selected = url != null ? url : page;
                 kind = url != null ? "DIRECT" : "PAGE";
                 // A temporary query is not a durable grant. Keep the channel but discard the address.
-                blocked = selected.getRawQuery() != null;
+                blocked = selected.getRawQuery() != null || (url==null && !row.optString("url","").isEmpty());
                 if (!blocked) candidate = selected.toASCIIString();
             }
             if (!result.containsKey(id))
@@ -349,7 +349,10 @@ final class CatalogData {
                     .put("summary",summary).put("seasonCounts",seasonCounts)
                     .put("hasPoster",!poster.isEmpty()).put("hasBackdrop",!backdrop.isEmpty());
             if (full) json.put("episodes",new JSONArray(episodes()));
-            if ("live".equals(type)) json.put("routeKind",kind).put("restricted",restricted).put("fail",fail);
+            if ("live".equals(type)) {
+                json.put("routeKind",kind).put("restricted",restricted).put("fail",fail);
+                if (OfficialPage.resolve(this)!=null) json.put("officialPage",true);
+            }
             return json;
         }
     }
