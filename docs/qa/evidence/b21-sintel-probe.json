@@ -1,0 +1,56 @@
+{
+  "title": "Sintel - Third Open Movie by Blender Foundation",
+  "durationApi": 888,
+  "languageApi": null,
+  "licenseApi": null,
+  "width": 1920,
+  "height": 818,
+  "fps": 24,
+  "bytes": 239096915,
+  "range": [
+    {
+      "offset": 0,
+      "bytes": 1024,
+      "status": 206
+    },
+    {
+      "offset": 119548457,
+      "bytes": 1024,
+      "status": 206
+    },
+    {
+      "offset": 239095891,
+      "bytes": 1024,
+      "status": 206
+    }
+  ],
+  "player": "Windows desktop Chrome, not TV",
+  "positions": [
+    {
+      "requested": 3,
+      "start": 3.000291,
+      "end": 5.960462,
+      "frames": 71
+    },
+    {
+      "requested": 435,
+      "start": 435.000243,
+      "end": 437.960019,
+      "frames": 71
+    },
+    {
+      "requested": 870,
+      "start": 870.000333,
+      "end": 872.960018,
+      "frames": 71
+    }
+  ],
+  "independentBackup": 0,
+  "browserVersion": "159.0.8154.60",
+  "decodedFormat": {
+    "width": 1920,
+    "height": 818,
+    "duration": 888.092993,
+    "error": null
+  }
+}
