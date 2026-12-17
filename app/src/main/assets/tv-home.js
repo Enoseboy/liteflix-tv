@@ -351,7 +351,7 @@
   function makeHero() {
     const box=el('section','hero');
     box.setAttribute('aria-label','手动浏览精选片目');
-    const kicker=el('p','kicker','今日精选  /  FEATURED');
+    const kicker=el('p','kicker','今日精选');
     const title=el('h1'), meta=el('p','meta'), desc=el('p','desc');
     const start=button('pill primary','影片详情',()=>openDetail(featured[featuredIndex]),'play');
     start.dataset.entry='true';
@@ -379,7 +379,7 @@
     paintFeatured=()=>{
       if (box.isConnected===false && box.parentNode) return;
       const d=featured[featuredIndex];
-      kicker.textContent=d.test?'本地样片  /  ORIGINAL SIGNAL':'今日精选  /  FEATURED';
+      kicker.textContent=d.test?'本地样片':'今日精选';
       title.textContent=d.title;
       meta.textContent=[d.year,d.genre,d.country,d.rating?d.rating+' 分':'',routes.describe(d).label].filter(Boolean).join('　·　');
       desc.textContent=d.description;
@@ -815,7 +815,9 @@
     const count=data.filter(d=>!d.test&&d.type!=='live').length;
     const live=data.filter(d=>d.type==='live').length;
     const state=doc.refreshing?'正在同步目录':noCache?'尚未同步正式片库':'点播 '+count+' 部　/　直播 '+live+' 台';
-    const top=append(el('header','topline'),el('strong',null,'LITEFLIX TV · '+label),el('span','sync-state',state));
+    view.dataset.screen=screen;
+    const top=append(el('header','topline'),el('strong',null,label));
+    if(screen!=='home')top.appendChild(el('span','sync-state',state));
     const scoped=activeScope();
     if(scoped)top.appendChild(markFocusable(button('global-search local-search','搜本栏',
       ()=>beginSearch(scoped),'search'),'toolbar','toolbar|scope'));
@@ -834,9 +836,17 @@
       if(!rows.length&&data.length)rows.push(['recent','全部条目',data.slice(0,25)]);
       for(const [id,title,items] of rows)if(items.length)view.appendChild(row(id,title,items));
       if(!data.length){
-        view.appendChild(empty(doc.refreshing?'正在读取上次成功的片库…':'暂时没有可显示的目录，请检查网络后重试。'));
-        const b=button('pill primary','前往设置',()=>openScreen('settings'),'settings');
-        b.dataset.entry='true';view.appendChild(markFocusable(b,'empty','empty|retry'));
+        const title=el('h1',null,doc.refreshing?'正在加载片库':'片库暂未加载');
+        const explanation=el('p',null,'可以留在首页重试，不需要离开当前页面。');
+        explanation.setAttribute('role','status');
+        const b=button('pill primary',doc.refreshing?'正在重试…':'重试加载',()=>{
+          if(!bridge.refresh()){explanation.textContent='未能开始刷新，请稍后再试。';return;}
+          explanation.textContent='正在加载，请稍等片刻。';
+          b.querySelector('span').textContent='正在重试…';
+        });
+        b.dataset.entry='true';
+        view.appendChild(append(el('section','home-empty'),title,explanation,
+          markFocusable(b,'empty','empty|retry')));
       }
       return;
     }
@@ -1042,7 +1052,8 @@
       const remembered=findCard(rowMemory.get(screen+'|'+next));
       const selected=destination.find(b=>b.getAttribute('aria-pressed')==='true');
       if(selected){putFocus(selected);return true;}
-      putFocus(group==='hero'&&remembered ? remembered : destination[Math.min(column,destination.length-1)]);
+      const originalColumn=destination[Math.min(column,destination.length-1)];
+      putFocus(remembered&&destination.includes(remembered)?remembered:originalColumn);
     }
     return true;
   }

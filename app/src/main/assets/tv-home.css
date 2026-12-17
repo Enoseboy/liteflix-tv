@@ -234,3 +234,33 @@ button:focus,input:focus{outline:calc(3 * var(--u)) solid var(--amber);outline-o
 
 /* Let a verified cover breathe. The canonical title remains beneath the card. */
 .card-image .cover-local ~ .cover-title { display:none }
+
+
+/* Living-room pass: compact rail, an unobstructed featured stage, one strong focus ring. */
+#shell{--rail-left:calc(196 * var(--u));grid-template-columns:var(--rail-left) minmax(0,1fr);background:#101318}
+.side{background:#11151d;border-right-color:#222a34;padding-inline:calc(22 * var(--u))}
+.side-label{display:none}
+#nav{margin-top:calc(50 * var(--u));gap:calc(8 * var(--u))}
+#nav button{gap:calc(12 * var(--u));min-height:calc(55 * var(--u));font-size:calc(21 * var(--u));border-radius:calc(9 * var(--u))}
+#nav button svg{width:calc(20 * var(--u));height:calc(20 * var(--u))}
+#nav button[aria-current=page]{color:#eff4ff;background:#222c3b}
+#nav button:focus{background:#263953}
+button:focus,input:focus{outline:calc(3 * var(--u)) solid #e7efff;outline-offset:calc(3 * var(--u))}
+#view{background:#11151c;padding-top:calc(32 * var(--u));padding-inline:calc(48 * var(--u))}
+.topline strong{color:#eaf0fa;text-transform:none;letter-spacing:0;font-size:calc(27 * var(--u));font-weight:720}
+.topline{margin-bottom:calc(18 * var(--u))}
+.global-search{margin-left:auto}
+#view[data-screen=home] .hero{min-height:calc(363 * var(--u));padding:calc(27 * var(--u)) calc(34 * var(--u));margin-bottom:calc(28 * var(--u));border-radius:calc(15 * var(--u));border-color:#343f4d}
+#view[data-screen=home] .hero h1{font-size:calc(63 * var(--u))}
+#view[data-screen=home] .hero-copy{max-width:63%}
+#view[data-screen=home] .stage-poster{right:calc(130 * var(--u));width:calc(156 * var(--u));height:calc(231 * var(--u));transform:translateY(-52%);border-radius:calc(10 * var(--u))}
+#view[data-screen=home] .hero-pagination{border:0;background:#101722cc}
+.hero-gesture-hint{color:#c1cbd8}
+.hero .kicker{color:#dbe7f7;letter-spacing:.06em}
+.card{background:#1b222d;border-radius:calc(10 * var(--u))}
+.card:focus{background:#283754}
+.rail{padding-block:calc(10 * var(--u))}
+.home-empty{margin-top:calc(12 * var(--u));padding:calc(48 * var(--u));border-radius:calc(16 * var(--u));border:1px solid #343f4d;background:linear-gradient(120deg,#1b2431,#161d28);min-height:calc(280 * var(--u))}
+.home-empty h1{font-size:calc(42 * var(--u));margin:0 0 calc(14 * var(--u))}
+.home-empty p{font-size:calc(22 * var(--u));color:#c1cbd8;margin:0 0 calc(27 * var(--u))}
+@media(max-width:900px){#view[data-screen=home] .stage-poster{right:calc(67 * var(--u))}#view{padding-inline:calc(32 * var(--u))}}
