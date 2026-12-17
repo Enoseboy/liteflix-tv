@@ -1,0 +1,578 @@
+{
+  "schema": 1,
+  "reviewDate": "2026-12-17",
+  "batch": "deepseek-b19",
+  "records": [
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Paw Patrol",
+      "officialId": "paw-patrol",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/paw-patrol/season14/pups-save-the-garboni",
+      "ageBands": [
+        "Ages 3-4",
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 720
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Carl The Collector",
+      "officialId": "carl-the-collector",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/carl-the-collector/season1/the-autograph-collection",
+      "ageBands": [
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 720
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Numberblocks",
+      "officialId": "numberblocks",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/numberblocks/season5/super-eights-assemble",
+      "ageBands": [
+        "Ages 3-4",
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 300
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Caillou",
+      "officialId": "caillou",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/caillou/season1/the-pirate-captains-treasure",
+      "ageBands": [
+        "Ages 3-4",
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 720
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Mojo Swoptops",
+      "officialId": "mojo-swoptops",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/mojo-swoptops/season1/mojo-mail",
+      "ageBands": [
+        "Ages 3-4",
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Happy Place",
+      "officialId": "happy-place",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/happy-place/season1/lost-and-found",
+      "ageBands": [
+        "Ages 3-4"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 240
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Canada Crew",
+      "officialId": "canada-crew",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/canada-crew/season1/mountains",
+      "ageBands": [
+        "Ages 3-4",
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 420
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Isadora Moon",
+      "officialId": "isadora-moon",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/isadora-moon/season1/the-wobbly-fang",
+      "ageBands": [
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Flower and Flour",
+      "officialId": "flower-and-flour",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/flower-and-flour/season1/flour-on-the-loose",
+      "ageBands": [
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 420
+    },
+    {
+      "category": "少儿",
+      "provider": "S01",
+      "title": "Nikhil & Jay",
+      "officialId": "nikhil-and-jay",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/nikhil-and-jay/season1/nikhil-and-jay-and-the-messiest-mango",
+      "ageBands": [
+        "Ages 5-6"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Interstellar Ella",
+      "officialId": "interstellar-ella",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/interstellar-ella/season2/ma-haha-ggie",
+      "ageBands": [
+        "Ages 5-6",
+        "Ages 7+"
+      ],
+      "candidate": "mixed-age",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Dino Dana",
+      "officialId": "dino-dana",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/dino-dana/season4/apexed-part-1",
+      "ageBands": [
+        "Ages 5-6",
+        "Ages 7+"
+      ],
+      "candidate": "mixed-age",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Arthur",
+      "officialId": "arthur",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/arthur/season25/binky-wrestles-with-a-story-all-will-be-revealed",
+      "ageBands": [
+        "Ages 5-6",
+        "Ages 7+"
+      ],
+      "candidate": "mixed-age",
+      "languageEvidence": null,
+      "nominalSeconds": 1560
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Odd Squad",
+      "officialId": "odd-squad",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/odd-squad/season5/blast-from-the-past-part-i-blast-from-the-past-part-ii",
+      "ageBands": [
+        "Ages 5-6",
+        "Ages 7+"
+      ],
+      "candidate": "mixed-age",
+      "languageEvidence": null,
+      "nominalSeconds": 1560
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Wild Kratts",
+      "officialId": "wild-kratts",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/wild-kratts/season7/stealthazar-the-leopard",
+      "ageBands": [
+        "Ages 5-6",
+        "Ages 7+"
+      ],
+      "candidate": "mixed-age",
+      "languageEvidence": null,
+      "nominalSeconds": 1560
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "All-Round Champion",
+      "officialId": "all-round-champion",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/all-round-champion/season6/arcathlon-part-1",
+      "ageBands": [
+        "Ages 7+"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 1620
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Big Top Academy",
+      "officialId": "big-top-academy",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/big-top-academy/season1/hanging-by-a-moment",
+      "ageBands": [
+        "Ages 7+"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 1980
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Galapagos X",
+      "officialId": "galapagos-x",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/galapagos-x/season1/the-booby-trap",
+      "ageBands": [
+        "Ages 5-6",
+        "Ages 7+"
+      ],
+      "candidate": "mixed-age",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Leo's Pollinators",
+      "officialId": "leos-pollinators",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/leos-pollinators/season1/big-carpenter-party",
+      "ageBands": [
+        "Ages 7+"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "儿童",
+      "provider": "S01",
+      "title": "Secrets of the Forest",
+      "officialId": "secrets-of-the-forest",
+      "year": null,
+      "kind": "series",
+      "detail": "https://www.tvokids.com/show/secrets-of-the-forest/season1/the-great-big-boreal",
+      "ageBands": [
+        "Ages 7+"
+      ],
+      "candidate": "evidence-submitted",
+      "languageEvidence": null,
+      "nominalSeconds": 660
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Elephants Dream",
+      "officialId": "cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5",
+      "year": 2006,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/cccc3e60-0291-4ecc-aa56-39b2e2c7d0d5",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/9761-elephants-dream?language=en-US",
+      "nominalSeconds": 654
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Big Buck Bunny",
+      "officialId": "bf1f3fb5-b119-4f9f-9930-8e20e892b898",
+      "year": 2008,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/bf1f3fb5-b119-4f9f-9930-8e20e892b898",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/10378-big-buck-bunny?language=en-US",
+      "nominalSeconds": 596
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Sintel",
+      "officialId": "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40",
+      "year": 2010,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/0eb052d0-fd51-43e6-aa33-ecdbf77a5d40",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/45745-sintel?language=en-US",
+      "nominalSeconds": 888
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Caminandes: Gran Dillama",
+      "officialId": "fb70d459-48d2-4db5-adba-813c84f9200a",
+      "year": 2013,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/fb70d459-48d2-4db5-adba-813c84f9200a",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/253774-caminandes-gran-dillama?language=en-US",
+      "nominalSeconds": 146
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Cosmos Laundromat: First Cycle",
+      "officialId": "f507dfdc-e73e-45a4-9778-d758cbe1ce96",
+      "year": 2015,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/f507dfdc-e73e-45a4-9778-d758cbe1ce96",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/358332-cosmos-laundromat?language=en-US",
+      "nominalSeconds": 730
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Glass Half",
+      "officialId": "64222c8a-c4c7-4b3b-9850-7fb2078edcf6",
+      "year": 2015,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/64222c8a-c4c7-4b3b-9850-7fb2078edcf6",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/420577-glass-half?language=en-US",
+      "nominalSeconds": 193
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Spring",
+      "officialId": "3d95fb3d-c866-42c8-9db1-fe82f48ccb95",
+      "year": 2019,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/3d95fb3d-c866-42c8-9db1-fe82f48ccb95",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/593048-spring?language=en-US",
+      "nominalSeconds": 464
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Sprite Fright",
+      "officialId": "a69d68a5-a0e0-4a80-9d66-49f093c97aaf",
+      "year": 2021,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/a69d68a5-a0e0-4a80-9d66-49f093c97aaf",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/891761-sprite-fright?language=en-US",
+      "nominalSeconds": 630
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Charge",
+      "officialId": "04da454b-9893-4184-98f3-248d00625efe",
+      "year": 2022,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/04da454b-9893-4184-98f3-248d00625efe",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://www.themoviedb.org/movie/1062079-charge?language=en-US",
+      "nominalSeconds": 263
+    },
+    {
+      "category": "英语动画",
+      "provider": "S02",
+      "title": "Wing It!",
+      "officialId": "bd0084a5-1d26-4816-ab5e-1bad9e2fb990",
+      "year": 2023,
+      "kind": "movie",
+      "detail": "https://video.blender.org/videos/watch/bd0084a5-1d26-4816-ab5e-1bad9e2fb990",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://video.blender.org/api/v1/video-channels/blender_open_movies/videos?count=100&sort=-publishedAt",
+      "nominalSeconds": 238
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "The Color of Space: A NASA Documentary Showcasing the Stories of Black NASA Astronauts",
+      "officialId": "NHQ_2022_0619_The Color of Space  Stories of Inspiration from Black NASA Astronauts",
+      "year": 2022,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/NHQ_2022_0619_The%20Color%20of%20Space%20%20Stories%20of%20Inspiration%20from%20Black%20NASA%20Astronauts/metadata.json",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://images-assets.nasa.gov/video/NHQ_2022_0619_The%20Color%20of%20Space%20%20Stories%20of%20Inspiration%20from%20Black%20NASA%20Astronauts/metadata.json",
+      "nominalSeconds": 3004
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "X-15 Documentary",
+      "officialId": "NDTV001077-X-15_Documentary_Revised",
+      "year": 2021,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/NDTV001077-X-15_Documentary_Revised/metadata.json",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://images-assets.nasa.gov/video/NDTV001077-X-15_Documentary_Revised/metadata.json",
+      "nominalSeconds": 1884
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "Mars - The Search Begins Documentary",
+      "officialId": "Mars - The Search Begins Documentary",
+      "year": 2020,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/Mars%20-%20The%20Search%20Begins%20Documentary/metadata.json",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://images-assets.nasa.gov/video/Mars%20-%20The%20Search%20Begins%20Documentary/metadata.json",
+      "nominalSeconds": 1719
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "Planetary Defenders (NASA+ Original)",
+      "officialId": "Planetary Defenders Full Documentary",
+      "year": 2025,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/Planetary%20Defenders%20Full%20Documentary/metadata.json",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://images-assets.nasa.gov/video/Planetary%20Defenders%20Full%20Documentary/metadata.json",
+      "nominalSeconds": 4503
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "ORION CM1_4K",
+      "officialId": "ORION CM1_4K",
+      "year": 2024,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/ORION%20CM1_4K/metadata.json",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://images-assets.nasa.gov/video/ORION%20CM1_4K/metadata.json",
+      "nominalSeconds": 182
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "SecretsofArctic_1080",
+      "officialId": "SecretsofArctic_1080",
+      "year": 2023,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/SecretsofArctic_1080/metadata.json",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://images-assets.nasa.gov/video/SecretsofArctic_1080/metadata.json",
+      "nominalSeconds": 205
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "jsc2025m000399_Artemis_II_Crew_Geology_Training_Iceland",
+      "officialId": "jsc2025m000399_Artemis_II_Crew_Geology_Training_Iceland",
+      "year": 2025,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/jsc2025m000399_Artemis_II_Crew_Geology_Training_Iceland/metadata.json",
+      "ageBands": [],
+      "candidate": "evidence-submitted",
+      "languageEvidence": "https://images-assets.nasa.gov/video/jsc2025m000399_Artemis_II_Crew_Geology_Training_Iceland/metadata.json",
+      "nominalSeconds": 194
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "NASA FD_In Memory_largeform",
+      "officialId": "NASA FD_In Memory_largeform",
+      "year": 2025,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/NASA%20FD_In%20Memory_largeform/metadata.json",
+      "ageBands": [],
+      "candidate": "language-undetermined",
+      "languageEvidence": null,
+      "nominalSeconds": 222
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "Of Ashes and Atoms: The Story of the NASA Plum Brook Reactor Facility",
+      "officialId": "GRC-2023-CM-0215",
+      "year": 2004,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/GRC-2023-CM-0215/metadata.json",
+      "ageBands": [],
+      "candidate": "language-undetermined",
+      "languageEvidence": null,
+      "nominalSeconds": 6775
+    },
+    {
+      "category": "英语纪录片",
+      "provider": "S03",
+      "title": "A Tunnel Through Time - The History of NASA's Altitude Wind Tunnel",
+      "officialId": "GRC-2014-CM-0141",
+      "year": 2010,
+      "kind": "movie",
+      "detail": "https://images-assets.nasa.gov/video/GRC-2014-CM-0141/metadata.json",
+      "ageBands": [],
+      "candidate": "language-undetermined",
+      "languageEvidence": null,
+      "nominalSeconds": 2228
+    }
+  ]
+}
