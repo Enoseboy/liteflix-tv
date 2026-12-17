@@ -5,3 +5,5 @@
 - 片目：Blender Foundation 官方完整动画短片《Sintel》，CC BY 3.0，1920×818，888.093 秒。沿用 B24 的固定 HTTPS / 严格 206 / 固定总长 / 禁止跳转实现；没有增加通用远程 URL、私有源或授权绕过。不是 1920×1080，未宣称字幕或特定原声标注。
 - 片源：[Blender 官方影片页](https://durian.blender.org/download/)及[授权说明](https://durian.blender.org/sharing/)。B24 已验证头、中、尾 Range；B27 不把这些网络检查当实体电视首帧。
 - 测试：38 Node + 26 Python，通过。Chrome 本地页面输入原生桥的数据形状，断开所有外部请求，验证首页展示和遥控「确定」只发送片目/分集 ID。这个验证不代表 Native 解码。首次实体电视待验，不发正式版本，不触碰其他片源。
+
+- B27 整包复验：Gradle debug 构建、177 JVM 用例和 Android Lint 通过。单集／单线路明确标注，选择时说明当前状态，不伪造额外集数或备用线。仍未取得实体电视首帧。

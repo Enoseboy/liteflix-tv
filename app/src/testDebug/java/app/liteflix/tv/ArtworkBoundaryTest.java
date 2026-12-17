@@ -31,8 +31,10 @@ public final class ArtworkBoundaryTest {
                 .put("id","movie:unrelated").put("type","movies").put("title","潮汐信号")))
                 .put("featured",new JSONArray().put("movie:unrelated")).put("rails",new JSONArray());
         BundledSamples.augment(doc);
-        assertEquals(1,doc.getJSONArray("featured").length());
-        assertEquals("movie:unrelated",doc.getJSONArray("featured").getString(0));
+        assertEquals(2,doc.getJSONArray("featured").length());
+        assertEquals("movie:lf-official-sintel",doc.getJSONArray("featured").getString(0));
+        assertEquals("movie:unrelated",doc.getJSONArray("featured").getString(1));
+        assertFalse(doc.getJSONArray("items").getJSONObject(3).has("originalArtwork"));
         JSONArray rows=doc.getJSONArray("items");
         assertFalse(rows.getJSONObject(0).has("originalArtwork"));
         assertFalse(rows.getJSONObject(2).has("originalArtwork"));

@@ -530,8 +530,14 @@ public final class PlayerActivity extends Activity {
             case FORWARD: seek(10000); break;
             case PREVIOUS: episode(episodeIndex-1); break;
             case NEXT: episode(episodeIndex+1); break;
-            case CHOOSE_EPISODE: remote.choose(a,episodeIndex,episodes.size());break;
-            case CHOOSE_ROUTE: remote.choose(a,routeIndex,routes.length);break;
+            case CHOOSE_EPISODE:
+                if(episodes.size()==1)hint("当前只有一集",1800);
+                else remote.choose(a,episodeIndex,episodes.size());
+                break;
+            case CHOOSE_ROUTE:
+                if(routes.length==1)hint("当前线路："+route.label+" · 暂无备用",2000);
+                else remote.choose(a,routeIndex,routes.length);
+                break;
             case CONFIRM:
                 RemoteControls.Selection selection=remote.take(generation,episodes.size(),routes.length);
                 if(selection==null)break;
@@ -614,7 +620,8 @@ public final class PlayerActivity extends Activity {
         long pos=waiting?gate.offset(route):player==null?0:Math.max(0,player.getCurrentPosition());
         clock.setText(getString(R.string.player_clock,route.title,episodeIndex+1,time(pos),time(route.durationMs),route.label));
         progress.setProgress((int)Math.min(10000L,10000L*pos/route.durationMs));
-        String[] labels={"退 10 秒",failed?"重试":completed?"重播":paused?"继续":"暂停","进 10 秒","选集","线路",
+        String[] labels={"退 10 秒",failed?"重试":completed?"重播":paused?"继续":"暂停","进 10 秒",
+                episodes.size()==1?"单集":"选集",routes.length==1?"单线路":"线路",
                 route.captions==null?"无字幕":subtitles?"字幕 开":"字幕 关",MODE_NAMES[mode],PlaybackDefaults.rate(speed)+" ×"};
         for(int i=0;i<controls.length;i++) {
             boolean selected=remote.focus==i;
