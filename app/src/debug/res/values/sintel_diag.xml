@@ -1,0 +1,7 @@
+<resources>
+    <string name="sintel_title">Sintel · © Blender Foundation · CC BY 3.0</string>
+    <string name="sintel_start">确定：从官方片源开始试播</string>
+    <string name="sintel_checking">正在连接并核对正片版本…</string>
+    <string name="sintel_rejected">未通过媒体或网络检查 · 返回退出</string>
+    <string name="sintel_ended">播放到结尾 · 返回退出</string>
+</resources>

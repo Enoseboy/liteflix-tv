@@ -46,7 +46,11 @@ def inspect(root,bt):
     check(a.get(ns+"allowBackup")=="false" and a.get(ns+"usesCleartextTraffic")=="false","backup and cleartext")
     check({x.get(ns+"name"):x.get(ns+"exported") for x in a.findall("activity")}==
           {app_namespace+".MainActivity":"true",app_namespace+".PlayerActivity":"false",
-           app_namespace+".OfficialPageActivity":"false"},"activity boundaries")
+           app_namespace+".OfficialPageActivity":"false",
+           app_namespace+".SintelDiagnosticActivity":"false"},"activity boundaries")
+    sintel=[x for x in a.findall("activity")
+            if x.get(ns+"name")==app_namespace+".SintelDiagnosticActivity"]
+    check(len(sintel)==1 and sintel[0].find("intent-filter") is None,"Sintel must be private")
     check(not any(x.tag in ("activity-alias","service","provider","receiver") for x in a),"unexpected exported surfaces")
     with ZipFile(apk) as z:
         check(z.testzip() is None,"APK integrity")

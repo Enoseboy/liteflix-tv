@@ -22,9 +22,10 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Standalone androidTest APK. Never present in the TV application's APK. No system-wide shell
- * events, no URLs, no fake progress, no replacement player, no changes to Android settings.
- * The only write is normal player-earned progress for the selected synthetic debug episode.
+ * events, no caller-supplied URLs, no fake progress, no changes to Android settings.
+ * Synthetic modes retain their original progress behavior; Sintel mode writes no history.
  */
+@androidx.media3.common.util.UnstableApi
 public final class SmokeRunner extends Instrumentation {
     private static final String SAMPLE="tv:lf-local-signal";
     private String mode;
@@ -317,6 +318,14 @@ public final class SmokeRunner extends Instrumentation {
             if(mode.equals("live")){
                 result.putString("mode",mode);
                 localBroadcast(target);
+                code=Activity.RESULT_OK;
+                return;
+            }
+            if(mode.equals("sintel")){
+                result.putString("mode",mode);
+                player=startActivitySync(new Intent(target,SintelDiagnosticActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                new SintelProbe(this,(SintelDiagnosticActivity)player,result).exercise();
                 code=Activity.RESULT_OK;
                 return;
             }
