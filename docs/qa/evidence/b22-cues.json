@@ -1,0 +1,60 @@
+{
+  "background": "synthetic gray, 1 fps, 889s, no film",
+  "browser": "159.0.8154.60",
+  "source": "Blender Foundation, durian.blender.org",
+  "scope": "desktop Chrome, paused synthetic 960x409, SRT to WebVTT in memory, no TV/audio sync claim",
+  "srtSha256": "4ed7e1f1bc5ff69fe33606960e4c048ba6766237bf33b132fef76e1a92cb64b2",
+  "cuesVerified": 26,
+  "firstMs": 107250,
+  "lastMs": 629800,
+  "positions": [
+    {
+      "cue": 1,
+      "positionMs": 108875,
+      "changedPixels": 5375,
+      "region": [
+        357,
+        385,
+        603,
+        408
+      ],
+      "identicalHiddenFrames": true
+    },
+    {
+      "cue": 3,
+      "positionMs": 119725,
+      "changedPixels": 11522,
+      "region": [
+        336,
+        361,
+        623,
+        408
+      ],
+      "identicalHiddenFrames": true
+    },
+    {
+      "cue": 13,
+      "positionMs": 208875,
+      "changedPixels": 5344,
+      "region": [
+        357,
+        385,
+        603,
+        408
+      ],
+      "identicalHiddenFrames": true
+    },
+    {
+      "cue": 26,
+      "positionMs": 628000,
+      "changedPixels": 1714,
+      "region": [
+        441,
+        385,
+        519,
+        408
+      ],
+      "identicalHiddenFrames": true
+    }
+  ]
+}

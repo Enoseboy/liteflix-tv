@@ -1,0 +1,904 @@
+{
+  "uuid": "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40",
+  "bytes": 239096915,
+  "utc": "2026-12-17T07:53:36.167352+00:00",
+  "scope": "desktop Chrome headless muted 1x; no TV or audio output verdict",
+  "blocked": 0,
+  "responses": {
+    "206": 10
+  },
+  "samples": [
+    {
+      "ms": 2300,
+      "mediaMs": 15,
+      "frames": 4,
+      "dropped": 0,
+      "audioBytes": 4535,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 12339,
+      "mediaMs": 10013,
+      "frames": 244,
+      "dropped": 0,
+      "audioBytes": 167299,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 22362,
+      "mediaMs": 20037,
+      "frames": 484,
+      "dropped": 0,
+      "audioBytes": 329015,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 32383,
+      "mediaMs": 30059,
+      "frames": 725,
+      "dropped": 0,
+      "audioBytes": 489534,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 42399,
+      "mediaMs": 40074,
+      "frames": 965,
+      "dropped": 0,
+      "audioBytes": 651165,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 52410,
+      "mediaMs": 50085,
+      "frames": 1206,
+      "dropped": 0,
+      "audioBytes": 812492,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 62431,
+      "mediaMs": 60106,
+      "frames": 1446,
+      "dropped": 0,
+      "audioBytes": 975399,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 72450,
+      "mediaMs": 70125,
+      "frames": 1686,
+      "dropped": 0,
+      "audioBytes": 1138130,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 82466,
+      "mediaMs": 80141,
+      "frames": 1927,
+      "dropped": 0,
+      "audioBytes": 1300557,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 92484,
+      "mediaMs": 90159,
+      "frames": 2167,
+      "dropped": 0,
+      "audioBytes": 1462724,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 102494,
+      "mediaMs": 100169,
+      "frames": 2408,
+      "dropped": 0,
+      "audioBytes": 1624151,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 112503,
+      "mediaMs": 110179,
+      "frames": 2648,
+      "dropped": 0,
+      "audioBytes": 1788734,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 122510,
+      "mediaMs": 120185,
+      "frames": 2888,
+      "dropped": 0,
+      "audioBytes": 1955239,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 132526,
+      "mediaMs": 130202,
+      "frames": 3128,
+      "dropped": 0,
+      "audioBytes": 2122848,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 142546,
+      "mediaMs": 140221,
+      "frames": 3369,
+      "dropped": 0,
+      "audioBytes": 2294975,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 152564,
+      "mediaMs": 150239,
+      "frames": 3609,
+      "dropped": 0,
+      "audioBytes": 2464375,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 162571,
+      "mediaMs": 160246,
+      "frames": 3850,
+      "dropped": 0,
+      "audioBytes": 2628715,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 172586,
+      "mediaMs": 170260,
+      "frames": 4090,
+      "dropped": 0,
+      "audioBytes": 2793523,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 182605,
+      "mediaMs": 180280,
+      "frames": 4330,
+      "dropped": 0,
+      "audioBytes": 2959580,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 192624,
+      "mediaMs": 190298,
+      "frames": 4571,
+      "dropped": 0,
+      "audioBytes": 3122586,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 202646,
+      "mediaMs": 200321,
+      "frames": 4811,
+      "dropped": 0,
+      "audioBytes": 3284616,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 212657,
+      "mediaMs": 210332,
+      "frames": 5052,
+      "dropped": 0,
+      "audioBytes": 3445937,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 222673,
+      "mediaMs": 220347,
+      "frames": 5292,
+      "dropped": 0,
+      "audioBytes": 3609585,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 232681,
+      "mediaMs": 230356,
+      "frames": 5532,
+      "dropped": 0,
+      "audioBytes": 3771473,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 242703,
+      "mediaMs": 240379,
+      "frames": 5773,
+      "dropped": 0,
+      "audioBytes": 3932855,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 252723,
+      "mediaMs": 250398,
+      "frames": 6013,
+      "dropped": 0,
+      "audioBytes": 4094424,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 262743,
+      "mediaMs": 260419,
+      "frames": 6254,
+      "dropped": 0,
+      "audioBytes": 4256804,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 272763,
+      "mediaMs": 270438,
+      "frames": 6494,
+      "dropped": 0,
+      "audioBytes": 4422808,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 282783,
+      "mediaMs": 280458,
+      "frames": 6734,
+      "dropped": 0,
+      "audioBytes": 4585025,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 292800,
+      "mediaMs": 290475,
+      "frames": 6975,
+      "dropped": 0,
+      "audioBytes": 4747941,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 302814,
+      "mediaMs": 300490,
+      "frames": 7215,
+      "dropped": 0,
+      "audioBytes": 4909179,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 312831,
+      "mediaMs": 310506,
+      "frames": 7456,
+      "dropped": 0,
+      "audioBytes": 5071068,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 322852,
+      "mediaMs": 320527,
+      "frames": 7697,
+      "dropped": 0,
+      "audioBytes": 5232037,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 332861,
+      "mediaMs": 330536,
+      "frames": 7937,
+      "dropped": 0,
+      "audioBytes": 5394008,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 342871,
+      "mediaMs": 340547,
+      "frames": 8177,
+      "dropped": 0,
+      "audioBytes": 5556923,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 352885,
+      "mediaMs": 350561,
+      "frames": 8417,
+      "dropped": 0,
+      "audioBytes": 5719026,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 362906,
+      "mediaMs": 360581,
+      "frames": 8658,
+      "dropped": 0,
+      "audioBytes": 5881942,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 372933,
+      "mediaMs": 370608,
+      "frames": 8898,
+      "dropped": 0,
+      "audioBytes": 6043217,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 382953,
+      "mediaMs": 380629,
+      "frames": 9139,
+      "dropped": 0,
+      "audioBytes": 6204889,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 392969,
+      "mediaMs": 390645,
+      "frames": 9379,
+      "dropped": 0,
+      "audioBytes": 6367735,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 402981,
+      "mediaMs": 400657,
+      "frames": 9619,
+      "dropped": 0,
+      "audioBytes": 6529234,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 412994,
+      "mediaMs": 410669,
+      "frames": 9860,
+      "dropped": 0,
+      "audioBytes": 6690892,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 423016,
+      "mediaMs": 420691,
+      "frames": 10100,
+      "dropped": 0,
+      "audioBytes": 6853338,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 433035,
+      "mediaMs": 430710,
+      "frames": 10341,
+      "dropped": 0,
+      "audioBytes": 7014663,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 443056,
+      "mediaMs": 440730,
+      "frames": 10581,
+      "dropped": 0,
+      "audioBytes": 7178505,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 453076,
+      "mediaMs": 450750,
+      "frames": 10822,
+      "dropped": 0,
+      "audioBytes": 7344673,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 463092,
+      "mediaMs": 460768,
+      "frames": 11062,
+      "dropped": 0,
+      "audioBytes": 7508992,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 473113,
+      "mediaMs": 470789,
+      "frames": 11303,
+      "dropped": 0,
+      "audioBytes": 7674040,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 483122,
+      "mediaMs": 480796,
+      "frames": 11543,
+      "dropped": 0,
+      "audioBytes": 7837673,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 493143,
+      "mediaMs": 490819,
+      "frames": 11783,
+      "dropped": 0,
+      "audioBytes": 8001187,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 503158,
+      "mediaMs": 500834,
+      "frames": 12024,
+      "dropped": 0,
+      "audioBytes": 8166923,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 513171,
+      "mediaMs": 510847,
+      "frames": 12264,
+      "dropped": 0,
+      "audioBytes": 8333615,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 523182,
+      "mediaMs": 520858,
+      "frames": 12504,
+      "dropped": 0,
+      "audioBytes": 8498090,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 533191,
+      "mediaMs": 530866,
+      "frames": 12745,
+      "dropped": 0,
+      "audioBytes": 8664949,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 543199,
+      "mediaMs": 540875,
+      "frames": 12985,
+      "dropped": 0,
+      "audioBytes": 8828364,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 553210,
+      "mediaMs": 550865,
+      "frames": 13225,
+      "dropped": 0,
+      "audioBytes": 8991277,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 563250,
+      "mediaMs": 560905,
+      "frames": 13466,
+      "dropped": 0,
+      "audioBytes": 9154003,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 573274,
+      "mediaMs": 570929,
+      "frames": 13707,
+      "dropped": 0,
+      "audioBytes": 9315939,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 583293,
+      "mediaMs": 580949,
+      "frames": 13947,
+      "dropped": 0,
+      "audioBytes": 9479303,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 593315,
+      "mediaMs": 590969,
+      "frames": 14187,
+      "dropped": 0,
+      "audioBytes": 9640990,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 603329,
+      "mediaMs": 600944,
+      "frames": 14427,
+      "dropped": 0,
+      "audioBytes": 9802827,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 613357,
+      "mediaMs": 610972,
+      "frames": 14668,
+      "dropped": 0,
+      "audioBytes": 9965367,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 623395,
+      "mediaMs": 621010,
+      "frames": 14909,
+      "dropped": 0,
+      "audioBytes": 10128425,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 633417,
+      "mediaMs": 630972,
+      "frames": 15148,
+      "dropped": 0,
+      "audioBytes": 10291088,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 643475,
+      "mediaMs": 641030,
+      "frames": 15389,
+      "dropped": 0,
+      "audioBytes": 10453315,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 653496,
+      "mediaMs": 651051,
+      "frames": 15630,
+      "dropped": 0,
+      "audioBytes": 10615047,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 663503,
+      "mediaMs": 661059,
+      "frames": 15870,
+      "dropped": 0,
+      "audioBytes": 10776691,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 673521,
+      "mediaMs": 671075,
+      "frames": 16110,
+      "dropped": 0,
+      "audioBytes": 10938474,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 683535,
+      "mediaMs": 681090,
+      "frames": 16351,
+      "dropped": 0,
+      "audioBytes": 11100176,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 693539,
+      "mediaMs": 691095,
+      "frames": 16591,
+      "dropped": 0,
+      "audioBytes": 11261297,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 703557,
+      "mediaMs": 701111,
+      "frames": 16831,
+      "dropped": 0,
+      "audioBytes": 11422512,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 713572,
+      "mediaMs": 711126,
+      "frames": 17072,
+      "dropped": 0,
+      "audioBytes": 11584262,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 723582,
+      "mediaMs": 721137,
+      "frames": 17312,
+      "dropped": 0,
+      "audioBytes": 11749605,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 733601,
+      "mediaMs": 731156,
+      "frames": 17552,
+      "dropped": 0,
+      "audioBytes": 11911445,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 743615,
+      "mediaMs": 741171,
+      "frames": 17792,
+      "dropped": 0,
+      "audioBytes": 12073413,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 753625,
+      "mediaMs": 751180,
+      "frames": 18033,
+      "dropped": 0,
+      "audioBytes": 12235605,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 763631,
+      "mediaMs": 761186,
+      "frames": 18273,
+      "dropped": 0,
+      "audioBytes": 12399067,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 773643,
+      "mediaMs": 771198,
+      "frames": 18513,
+      "dropped": 0,
+      "audioBytes": 12561497,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 783655,
+      "mediaMs": 781209,
+      "frames": 18753,
+      "dropped": 0,
+      "audioBytes": 12724122,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 793673,
+      "mediaMs": 791228,
+      "frames": 18994,
+      "dropped": 0,
+      "audioBytes": 12887184,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 803687,
+      "mediaMs": 801243,
+      "frames": 19234,
+      "dropped": 0,
+      "audioBytes": 13050575,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 813701,
+      "mediaMs": 811256,
+      "frames": 19474,
+      "dropped": 0,
+      "audioBytes": 13213003,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 823721,
+      "mediaMs": 821275,
+      "frames": 19715,
+      "dropped": 0,
+      "audioBytes": 13374912,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 833738,
+      "mediaMs": 831293,
+      "frames": 19955,
+      "dropped": 0,
+      "audioBytes": 13537123,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 843745,
+      "mediaMs": 841300,
+      "frames": 20195,
+      "dropped": 0,
+      "audioBytes": 13700005,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 853766,
+      "mediaMs": 851320,
+      "frames": 20436,
+      "dropped": 0,
+      "audioBytes": 13862953,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 863772,
+      "mediaMs": 861327,
+      "frames": 20676,
+      "dropped": 0,
+      "audioBytes": 14025833,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 873778,
+      "mediaMs": 871333,
+      "frames": 20916,
+      "dropped": 0,
+      "audioBytes": 14188169,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 883787,
+      "mediaMs": 881342,
+      "frames": 21157,
+      "dropped": 0,
+      "audioBytes": 14350568,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "ms": 890605,
+      "mediaMs": 888093,
+      "frames": 21313,
+      "dropped": 0,
+      "audioBytes": 14452738,
+      "ended": true,
+      "error": 0
+    }
+  ],
+  "passed": true,
+  "browser": "159.0.8154.60",
+  "events": {
+    "startup.waiting": 1,
+    "playing": 1,
+    "pause": 1,
+    "ended": 1
+  },
+  "log": [
+    {
+      "event": "startup.waiting",
+      "ms": 17,
+      "mediaMs": 0,
+      "frames": 0,
+      "dropped": 0,
+      "audioBytes": 0,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "event": "playing",
+      "ms": 2288,
+      "mediaMs": 4,
+      "frames": 4,
+      "dropped": 0,
+      "audioBytes": 4535,
+      "ended": false,
+      "error": 0
+    },
+    {
+      "event": "pause",
+      "ms": 890546,
+      "mediaMs": 888093,
+      "frames": 21313,
+      "dropped": 0,
+      "audioBytes": 14452738,
+      "ended": true,
+      "error": 0
+    },
+    {
+      "event": "ended",
+      "ms": 890546,
+      "mediaMs": 888093,
+      "frames": 21313,
+      "dropped": 0,
+      "audioBytes": 14452738,
+      "ended": true,
+      "error": 0
+    }
+  ],
+  "firstPlayingMs": 2288,
+  "maxFrameCallbackGapMs": 115,
+  "gapsOver1s": 0,
+  "width": 1920,
+  "height": 818,
+  "duration": 888.092993,
+  "played": [
+    [
+      0,
+      888.092993
+    ]
+  ],
+  "sample": {
+    "ms": 890605,
+    "mediaMs": 888093,
+    "frames": 21313,
+    "dropped": 0,
+    "audioBytes": 14452738,
+    "ended": true,
+    "error": 0
+  },
+  "checks": {
+    "metadata": true,
+    "ended": true,
+    "continuousRange": true,
+    "noSeeking": true,
+    "normalSpeed": true,
+    "frames": true,
+    "audioCounter": true,
+    "noErrors": true,
+    "noRebuffer": true
+  }
+}

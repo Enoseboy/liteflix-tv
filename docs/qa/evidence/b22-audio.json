@@ -1,0 +1,22 @@
+{
+  "uuid": "0eb052d0-fd51-43e6-aa33-ecdbf77a5d40",
+  "scope": "first 3 seconds only; no listening or language verdict",
+  "prefixBytes": 2000000,
+  "inputCodec": "AAC LC",
+  "inputLanguageTag": "und",
+  "hz": 44100,
+  "output": "stereo s16le",
+  "channels": [
+    {
+      "peak": 31101,
+      "rmsDbFS": -21.28,
+      "samples": 132300
+    },
+    {
+      "peak": 31079,
+      "rmsDbFS": -21.77,
+      "samples": 132300
+    }
+  ],
+  "ffmpeg": "9.0.2-essentials_build-www.gyan.dev"
+}
