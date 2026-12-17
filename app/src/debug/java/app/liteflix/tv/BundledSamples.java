@@ -12,7 +12,19 @@ final class BundledSamples {
     @androidx.media3.common.util.UnstableApi
     static androidx.media3.datasource.DataSource.Factory guard(LocalRoute route,
             androidx.media3.datasource.DataSource.Factory assetOnly) {
-        return ControlledAssetRead.guard(route,assetOnly);
+        return publisher(route) ? SintelHttpsSource::new : ControlledAssetRead.guard(route,assetOnly);
+    }
+    private static final String PUBLISHER_ID = "movie:lf-official-sintel";
+    private static final String PUBLISHER_EP = "s1:e1";
+    private static final String PUBLISHER_PATH = "official/sintel.mp4";
+    private static final String PUBLISHER_CUT = "blender-sintel-818";
+    private static boolean publisher(LocalRoute route) {
+        return route != null && PUBLISHER_ID.equals(route.id) && PUBLISHER_EP.equals(route.episode)
+                && PUBLISHER_CUT.equals(route.cut) && PUBLISHER_PATH.equals(route.path)
+                && route.durationMs == SintelRange.DURATION_MS && !route.hls && route.captions == null;
+    }
+    static String mediaUri(LocalRoute route) {
+        return publisher(route) ? SintelRange.URL : "asset:///"+route.path;
     }
     private static final String STEM = "tide-v1";
     // No URL comes from catalogue fields. Only these three APK resources, never
@@ -46,12 +58,17 @@ final class BundledSamples {
     }
 
     static List<String> episodes(String id) {
+        if (PUBLISHER_ID.equals(id)) return Collections.singletonList(PUBLISHER_EP);
         if (ID.equals(id)) return EPS;
         if (STUB.equals(id)) return Collections.singletonList("s1:e1");
         return Collections.emptyList();
     }
 
     static LocalRoute[] resolve(String id, String episode) {
+        if (PUBLISHER_ID.equals(id) && PUBLISHER_EP.equals(episode)) {
+            return new LocalRoute[] { new LocalRoute("Sintel",id,episode,PUBLISHER_CUT,
+                    SintelRange.DURATION_MS,"Blender 官方 · 1920×818",PUBLISHER_PATH,null) };
+        }
         if (!ID.equals(id)) return new LocalRoute[0];
         if ("s1:e1".equals(episode)) return new LocalRoute[] {
                 new LocalRoute(TITLE,id,episode,"signalA",48000,"1080p HLS","signal/main.m3u8","signal/subtitles.vtt"),
@@ -84,5 +101,26 @@ final class BundledSamples {
             doc.getJSONArray("rails").put(new JSONObject().put("id","local").put("title",group)
                     .put("ids",new JSONArray().put(ID).put(STUB)));
         }
+        // Edition, title and approval are local slot metadata. The online catalogue never grants routes.
+        for (int i=items.length()-1;i>=0;i--) {
+            JSONObject incoming=items.optJSONObject(i);
+            if(incoming!=null && PUBLISHER_ID.equals(incoming.optString("id")))items.remove(i);
+        }
+        items.put(new JSONObject().put("id",PUBLISHER_ID).put("title","Sintel").put("type","movies")
+                .put("date","2010").put("genre","动画短片").put("keywords","sintel blender xintel")
+                .put("summary","Blender Foundation 官方发布的奇幻动画完整短片。1920×818，约 14 分 48 秒，CC BY 3.0。"));
+        doc.put("publisherIds",new JSONArray().put(PUBLISHER_ID));
+        JSONArray featured=new JSONArray().put(PUBLISHER_ID);
+        JSONArray saved=doc.optJSONArray("featured");
+        if(saved!=null)for(int i=0;i<saved.length()&&featured.length()<16;i++) {
+            String row=saved.optString(i);
+            if(!PUBLISHER_ID.equals(row))featured.put(row);
+        }
+        doc.put("featured",featured);
+        JSONArray rails=new JSONArray().put(new JSONObject().put("id","publisher").put("title","官方授权片库")
+                .put("ids",new JSONArray().put(PUBLISHER_ID)));
+        JSONArray oldRails=doc.getJSONArray("rails");
+        for(int i=0;i<oldRails.length();i++)rails.put(oldRails.get(i));
+        doc.put("rails",rails);
     }
 }

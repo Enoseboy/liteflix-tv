@@ -12,6 +12,7 @@ final class BundledSamples {
             androidx.media3.datasource.DataSource.Factory assetOnly) {
         return assetOnly;
     }
+    static String mediaUri(LocalRoute route){return "asset:///"+route.path;}
     static boolean lab(String id,String episode){return false;}
     static LocalSignalSession openLab(android.app.Activity owner){throw new IllegalStateException();}
     static RecoveryMenu.Sample[] recovery() { return new RecoveryMenu.Sample[0]; }

@@ -141,6 +141,9 @@
       const id=row.id, title=txt(row.title), date=txt(row.date), genre=txt(row.genre), country=txt(row.country);
       const type=row.type, rating=Number.isFinite(row.rating)&&row.rating>0?row.rating:null;
       const summary=txt(row.summary);
+      const debug=arr(model.debugIds).includes(id);
+      const publisher=type==='movies' && !debug && arr(model.publisherIds).includes(id);
+      const sample=row.sample===true&&debug;
       const tone=Array.from(id).reduce((v,k)=>(31*v+k.charCodeAt(0))%8,0);
       map.set(id,{id,title,type,date,genre,country,tone,rating,summary,
         artwork:imageStem(row,arr(model.debugIds).includes(id)),
@@ -148,9 +151,9 @@
         year:/^\d{4}/.test(date)?date.slice(0,4):'',
         description:summary||[genre,country].filter(Boolean).join('  ·  ')||'暂无简介',
         keywords:txt(row.keywords),index:fold([title,genre,country,date,txt(row.keywords)].join(' ')),
-        sample:row.sample===true&&arr(model.debugIds).includes(id),
-        boundRoutes:row.sample===true&&arr(model.debugIds).includes(id)?row.boundRoutes:null,
-        test:arr(model.debugIds).includes(id),routeKind:row.routeKind||'',restricted:row.restricted===true,
+        sample,publisher,
+        boundRoutes:(sample||publisher)?row.boundRoutes:null,
+        test:debug,routeKind:row.routeKind||'',restricted:row.restricted===true,
         officialPage:type==='live' && row.routeKind==='PAGE' && row.restricted!==true && row.officialPage===true});
     }
     const data=Array.from(map.values());
@@ -175,11 +178,12 @@
       refreshing:model.refreshing===true,pinyin:model.pinyin===true};
   }
   function routeCount(d,episode){
-    if(!d||!d.sample||!d.test||!/^s[1-9][0-9]*:e[1-9][0-9]*$/.test(episode))return 0;
+    if(!d||!(d.sample&&d.test||d.publisher===true)||!/^s[1-9][0-9]*:e[1-9][0-9]*$/.test(episode))return 0;
     const n=(d.boundRoutes||{})[episode];
     return Number.isSafeInteger(n)&&n>0&&n<=64?n:0;
   }
   function describe(d){
+    if(d.publisher) return {kind:'publisher',label:'官方授权',note:'使用发布方的完整影片；实际是否起播以播放器为准。'};
     if(d.sample) return {kind:'sample',label:'本地样片',note:'原创测试信号，只验证本地播放，不代表在线片源。'};
     if(d.type==='live') {
       if(d.restricted)return {kind:'rights',label:'需授权',note:'该频道需要额外访问条件，没有自动打开。'};

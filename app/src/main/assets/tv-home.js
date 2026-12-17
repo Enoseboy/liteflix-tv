@@ -353,7 +353,12 @@
     box.setAttribute('aria-label','手动浏览精选片目');
     const kicker=el('p','kicker','今日精选');
     const title=el('h1'), meta=el('p','meta'), desc=el('p','desc');
-    const start=button('pill primary','影片详情',()=>openDetail(featured[featuredIndex]),'play');
+    const start=button('pill primary','影片详情',()=>{
+      const d=featured[featuredIndex];
+      if(d.publisher && M.routeCount(d,'s1:e1')){
+        if(!bridge.play(d.id,'s1:e1'))hint.textContent='暂时不能打开播放器，请重试。';
+      }else openDetail(d);
+    },'play');
     start.dataset.entry='true';
     markFocusable(start,'hero','hero|play');
     const hint=el('p','hero-gesture-hint','← → 切换精选　·　确定查看详情');
@@ -387,7 +392,9 @@
       const previousInk=poster.querySelector('.cover-ink');
       if(previousInk)previousInk.remove();
       poster.insertBefore(abstractPoster(d),poster.firstChild);
-      start.querySelector('span').textContent='影片详情';
+      const official=d.publisher && M.routeCount(d,'s1:e1')>0;
+      start.querySelector('span').textContent=official?'播放正片':'影片详情';
+      hint.textContent=official?'← → 切换精选　·　确定播放':'← → 切换精选　·　确定查看详情';
       counter.textContent=String(featuredIndex+1).padStart(2,'0')+'/'+String(featured.length).padStart(2,'0');
       prev.disabled=next.disabled=featured.length<=1;
       const [c1,c2]=styles[d.tone];
@@ -943,11 +950,12 @@
     let play;
     function routeNote(episode){
       const count=M.routeCount(d,episode);
-      return count?'本地样片已绑定 '+count+' 路 · 备用 '+(count-1)+' 路。实际起播以播放器为准。':state.note;
+      return count&&d.sample?'本地样片已绑定 '+count+' 路 · 备用 '+(count-1)+' 路。实际起播以播放器为准。':state.note;
     }
     function launch(episode) {
-      if(!d.sample||!bridge.play(itemId,episode)){
-        notice.textContent=d.sample?'当前线路暂不可用。':state.note;
+      const eligible=(d.sample||d.publisher)&&M.routeCount(d,episode)>0;
+      if(!eligible||!bridge.play(itemId,episode)){
+        notice.textContent=eligible?'当前线路暂不可用。':state.note;
         return;
       }
       notice.textContent='已交给原生播放器，画面持续推进后才记录进度。';
@@ -975,7 +983,7 @@
       dialog.appendChild(group);
     }else {
       const website=state.kind==='web' && d.officialPage===true;
-      play=button('pill primary',website?'打开官网':d.sample?'播放样片':d.type==='live'?'查看频道状态':'查看线路状态',
+      play=button('pill primary',website?'打开官网':d.publisher?'播放正片':d.sample?'播放样片':d.type==='live'?'查看频道状态':'查看线路状态',
         ()=>{
           if(!website){launch(preferred);return;}
           if(typeof bridge.openOfficialPage==='function' && bridge.openOfficialPage(itemId)){

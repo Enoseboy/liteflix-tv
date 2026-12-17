@@ -284,7 +284,7 @@ public final class PlayerActivity extends Activity {
         final long requested=SystemClock.elapsedRealtime();
         hint("正在准备  ·  "+route.label,1800);
         try {
-            // Strictly asset-only: neither media, captions nor an HLS subresource can use HTTP.
+            // Default is asset-only. The development build may substitute one exact publisher transport.
             DataSource.Factory source=() -> new AssetDataSource(getApplicationContext());
             if(BuildConfig.DEBUG)source=BundledSamples.guard(route,source);
             // The only progressive fixture is AVC MP4. Avoid constructing sniffers
@@ -402,7 +402,7 @@ public final class PlayerActivity extends Activity {
                 });
             });
             MediaItem.Builder item=new MediaItem.Builder().setMediaId(route.identity())
-                    .setUri("asset:///"+route.path).setMimeType(route.hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP4);
+                    .setUri(BundledSamples.mediaUri(route)).setMimeType(route.hls?MimeTypes.APPLICATION_M3U8:MimeTypes.VIDEO_MP4);
             if(route.captions!=null) {
                 item.setSubtitleConfigurations(Collections.singletonList(
                         new MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse("asset:///"+route.captions))
