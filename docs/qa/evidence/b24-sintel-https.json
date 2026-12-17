@@ -1,0 +1,42 @@
+{
+  "utc": "2026-12-17T09:22:15.069635200Z",
+  "scope": "desktop JVM transport only",
+  "requestedRanges": 3,
+  "completedRanges": 3,
+  "failure": null,
+  "ranges": [
+    {
+      "first": 0,
+      "last": 1023,
+      "total": 239096915,
+      "status": 206,
+      "bytesRead": 1024,
+      "headerMs": 2415,
+      "elapsedMs": 2416,
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "sha256": "4b25b5d361430fce65e0e4ac2efa41d5f7be3bebb875d4dddd7bf0950f9788bd"
+    },
+    {
+      "first": 119548457,
+      "last": 119549480,
+      "total": 239096915,
+      "status": 206,
+      "bytesRead": 1024,
+      "headerMs": 243,
+      "elapsedMs": 243,
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "sha256": "680b4676c7d32a3c69be6061e3bdf922fba91ea661c164345a6d959d99a5f358"
+    },
+    {
+      "first": 239095891,
+      "last": 239096914,
+      "total": 239096915,
+      "status": 206,
+      "bytesRead": 1024,
+      "headerMs": 278,
+      "elapsedMs": 279,
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "sha256": "44d91b66bc1c0b659a44f5653d5142f7df0256d1704ea859fd4787a1ab51ac07"
+    }
+  ]
+}

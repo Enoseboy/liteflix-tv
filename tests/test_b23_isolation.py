@@ -32,11 +32,13 @@ class SintelIsolation(unittest.TestCase):
         self.assertIn('SintelRange.URL', entry)
         self.assertIn('SintelHttpsSource::new', entry)
         source = (base / 'SintelHttpsSource.java').read_text(encoding='utf8')
-        self.assertIn('setInstanceFollowRedirects(false)', source)
+        self.assertIn('SintelTransport.open(range)', source)
+        transport = (base / 'SintelTransport.java').read_text(encoding='utf8')
+        self.assertIn('setInstanceFollowRedirects(false)', transport)
         self.assertNotIn('httpRequestHeaders', source)
-        self.assertNotIn('setHostnameVerifier', source)
-        self.assertNotIn('setSSLSocketFactory', source)
-        self.assertIn('new URL(SintelRange.URL)', source)
+        self.assertNotIn('setHostnameVerifier', transport)
+        self.assertNotIn('setSSLSocketFactory', transport)
+        self.assertIn('new URL(SintelRange.URL)', transport)
 
 
 if __name__ == '__main__':
