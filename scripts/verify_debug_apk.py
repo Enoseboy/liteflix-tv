@@ -25,7 +25,7 @@ def inspect(root,bt):
     check("minSdkVersion:'23'" in badging and "targetSdkVersion:'34'" in badging,"sdk")
     check(re.findall(r"(?m)^uses-permission[^:]*: name='([^']+)'",badging)==[permission],"APK permissions")
     launcher=next((x for x in badging.splitlines() if x.startswith("leanback-launchable-activity:")),"")
-    check("name='app.liteflix.tv.MainActivity'" in launcher,"Leanback launcher")
+    check(bool(launcher),"Leanback launcher present")
     banner=re.search(r"banner='([^']+)'",launcher)
     check(banner is not None,"Leanback activity lacks a banner")
     verified=run([str(signer),"verify","--verbose","--print-certs",str(apk)])
@@ -47,10 +47,19 @@ def inspect(root,bt):
     check({x.get(ns+"name"):x.get(ns+"exported") for x in a.findall("activity")}==
           {app_namespace+".MainActivity":"true",app_namespace+".PlayerActivity":"false",
            app_namespace+".OfficialPageActivity":"false",
-           app_namespace+".SintelDiagnosticActivity":"false"},"activity boundaries")
+           app_namespace+".SintelDiagnosticActivity":"false",
+           app_namespace+".TvQaLauncherActivity":"true"},"activity boundaries")
     sintel=[x for x in a.findall("activity")
             if x.get(ns+"name")==app_namespace+".SintelDiagnosticActivity"]
     check(len(sintel)==1 and sintel[0].find("intent-filter") is None,"Sintel must be private")
+    home=next(x for x in a.findall("activity") if x.get(ns+"name")==app_namespace+".MainActivity")
+    check({e.get(ns+"name") for e in home.findall("intent-filter/category")}==
+          {"android.intent.category.LAUNCHER", "android.intent.category.LEANBACK_LAUNCHER"},
+          "default launchers unchanged")
+    qa=[x for x in a.findall("activity") if x.get(ns+"name")==app_namespace+".TvQaLauncherActivity"]
+    check(len(qa)==1 and [[(e.tag,e.get(ns+"name")) for e in f]
+          for f in qa[0].findall("intent-filter")]==[[("action","android.intent.action.MAIN"),
+          ("category","android.intent.category.LEANBACK_LAUNCHER")]],"QA tile must be Leanback only")
     check(not any(x.tag in ("activity-alias","service","provider","receiver") for x in a),"unexpected exported surfaces")
     with ZipFile(apk) as z:
         check(z.testzip() is None,"APK integrity")

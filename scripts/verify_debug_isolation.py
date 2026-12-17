@@ -26,7 +26,7 @@ ART={
     "assets/art/tide-v1-cover.webp": "b2db89f9ba258ad3bd6ca9bb8282da09c2eb2f7108d004a1943688374880a5da"
 }
 FORBIDDEN=('tide-v1','tv:lf-broadcast-lab','双频道切台实验','asset:///airlab/',
-           '0eb052d0-fd51-43e6-aa33-ecdbf77a5d40', 'SintelDiagnosticActivity', 'SintelHttpsSource', 'SintelTransport',
+           '0eb052d0-fd51-43e6-aa33-ecdbf77a5d40', 'SintelDiagnosticActivity', 'SintelHttpsSource', 'SintelTransport', 'TvQaLauncherActivity', 'TvQaEvidence',
            'Lapp/liteflix/tv/ControlledAssetRead;', 'Lapp/liteflix/tv/AirSession;', 'Lapp/liteflix/tv/AirWindow;',
            'Lapp/liteflix/tv/AirSource;', 'Lapp/liteflix/tv/AirRemote;')
 def reject(condition,why):

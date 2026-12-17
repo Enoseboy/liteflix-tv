@@ -1,6 +1,7 @@
 package app.liteflix.tv;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
@@ -40,6 +41,26 @@ public final class SintelDiagnosticActivity extends Activity {
     boolean ended;
     private boolean editionAccepted;
     private long began;
+    private final TvQaEvidence evidence = new TvQaEvidence();
+    private final Runnable observe = new Runnable() {
+        @Override public void run() {
+            if (player == null || failure != null || ended) return;
+            boolean pass = evidence.sample(SystemClock.elapsedRealtime(), position(), frames(),
+                    editionAccepted && firstFrame && player.isPlaying());
+            if (pass) status.setText(R.string.tv_qa_motion_pass);
+            publish();
+            if (!pass) ui.postDelayed(this, 250);
+        }
+    };
+
+    private void publish() {
+        String frame = firstFrame ? getString(R.string.tv_qa_frame, firstFrameDelayMs)
+                : getString(R.string.tv_qa_no_frame);
+        String event = failure != null ? failure : ended ? "ended" : began == 0 ? "not_started" : "short_play";
+        setResult(RESULT_OK, new Intent().putExtra("qa.report",
+                getString(R.string.tv_qa_summary, evidence.status(failure != null), frame,
+                        evidence.advancedMs(), evidence.frameDelta(), event)));
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -73,6 +94,7 @@ public final class SintelDiagnosticActivity extends Activity {
         root.addView(banner, placement);
         setContentView(root);
         start.requestFocus();
+        publish();
     }
 
     private void play() {
@@ -103,7 +125,7 @@ public final class SintelDiagnosticActivity extends Activity {
                 }
                 ready = true;
                 editionAccepted = true;
-                status.setText("");
+                status.setText(R.string.tv_qa_motion_wait);
                 current.play();
             }
             @Override public void onVideoSizeChanged(VideoSize size) { maybeStart(); }
@@ -114,6 +136,7 @@ public final class SintelDiagnosticActivity extends Activity {
                     ended = true;
                     status.setText(R.string.sintel_ended);
                     Log.i("LiteFlixB23", "natural-end");
+                    publish();
                 }
             }
             @Override public void onRenderedFirstFrame() {
@@ -121,6 +144,14 @@ public final class SintelDiagnosticActivity extends Activity {
                 firstFrame = true;
                 firstFrameDelayMs = SystemClock.elapsedRealtime() - began;
                 Log.i("LiteFlixB23", "rendered-first-frame-ms=" + firstFrameDelayMs);
+                publish();
+            }
+            @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition,
+                    Player.PositionInfo newPosition, int reason) {
+                if (player == current && reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    evidence.resetWindow();
+                    publish();
+                }
             }
             @Override public void onPlayerError(PlaybackException error) {
                 if (player != current) return;
@@ -136,16 +167,24 @@ public final class SintelDiagnosticActivity extends Activity {
                 .setLoadErrorHandlingPolicy(new DefaultLoadErrorHandlingPolicy(0))
                 .createMediaSource(film));
         current.prepare();
+        ui.post(observe);
         // Does not change the normal player's cold start budget, even in this debug build.
         ui.postDelayed(() -> {
             if (player == current && (!firstFrame || !editionAccepted)) fail("start-timeout");
         }, 35000);
+        ui.postDelayed(() -> {
+            if (player == current && !ended && "INCOMPLETE".equals(evidence.status(false))) {
+                fail("motion-timeout");
+            }
+        }, 48000);
     }
 
     private void fail(String reason) {
+        if (failure != null) return;
         failure = reason;
         Log.i("LiteFlixB23", "failure=" + reason);
         status.setText(R.string.sintel_rejected);
+        publish();
         ui.post(this::release);
     }
 

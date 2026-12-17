@@ -321,6 +321,35 @@ public final class SmokeRunner extends Instrumentation {
                 code=Activity.RESULT_OK;
                 return;
             }
+            if(mode.equals("sintel-menu")){
+                result.putString("mode",mode);
+                home=startActivitySync(new Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+                        .setClass(target,TvQaLauncherActivity.class)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                ActivityMonitor observation=addMonitor(SintelDiagnosticActivity.class.getName(),null,false);
+                try {
+                    waitForIdleSync();
+                    runOnMainSync(() -> key(home,KeyEvent.KEYCODE_DPAD_CENTER));
+                    player=observation.waitForActivityWithTimeout(15000);
+                    if(!(player instanceof SintelDiagnosticActivity)) {
+                        throw new IllegalStateException("sintel-menu-not-entered");
+                    }
+                    waitForIdleSync();
+                    runOnMainSync(() -> key(player,KeyEvent.KEYCODE_BACK));
+                    waitForIdleSync();
+                    AtomicBoolean returned=new AtomicBoolean();
+                    runOnMainSync(() -> returned.set(label(home.getWindow().getDecorView(),
+                            "B25 · Sintel · INCOMPLETE") && home.getCurrentFocus() instanceof android.widget.Button));
+                    if(!returned.get())throw new IllegalStateException("sintel-menu-back-result");
+                    result.putBoolean("menuReturn",true);
+                    result.putBoolean("networkRequested",false);
+                    code=Activity.RESULT_OK;
+                    return;
+                } finally {
+                    removeMonitor(observation);
+                }
+            }
             if(mode.equals("sintel")){
                 result.putString("mode",mode);
                 player=startActivitySync(new Intent(target,SintelDiagnosticActivity.class)
