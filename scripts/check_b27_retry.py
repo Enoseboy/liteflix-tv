@@ -30,6 +30,7 @@ with sync_playwright() as p:
         assert page.evaluate("LiteFlixTVHome.diagnostics().active") == focus
         page.evaluate("window.accept=true")
         page.keyboard.press("Enter")
+        assert not hero.get_by_text("\u6682\u65f6\u4e0d\u80fd\u6253\u5f00\u64ad\u653e\u5668", exact=False).is_visible()
         assert page.evaluate("calls") == [[film, "s1:e1"], [film, "s1:e1"]]
         assert page.evaluate("LiteFlixTVHome.diagnostics().active") == focus
         assert not requests and not errors, (requests, errors)

@@ -356,7 +356,8 @@
     const start=button('pill primary','影片详情',()=>{
       const d=featured[featuredIndex];
       if(d.publisher && M.routeCount(d,'s1:e1')){
-        if(!bridge.play(d.id,'s1:e1'))hint.textContent='暂时不能打开播放器，请重试。';
+        hint.textContent=bridge.play(d.id,'s1:e1')
+          ? '← → 切换精选　·　确定播放' : '暂时不能打开播放器，请重试。';
       }else openDetail(d);
     },'play');
     start.dataset.entry='true';
