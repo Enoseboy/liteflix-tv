@@ -1,0 +1,4 @@
+# Package the same TV WebView text bytes on Windows and Unix. Binary artwork is untouched.
+/app/src/main/assets/*.html text eol=lf
+/app/src/main/assets/*.js text eol=lf
+/app/src/main/assets/*.css text eol=lf
