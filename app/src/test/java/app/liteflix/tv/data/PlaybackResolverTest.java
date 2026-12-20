@@ -91,6 +91,28 @@ public final class PlaybackResolverTest {
         }
     }
 
+    @Test public void matchesAnnotatedTitlesAndRanksExactBeforeVariants() throws Exception {
+        CatalogRepository.Snapshot snapshot = snapshot();
+        org.json.JSONArray rows = new org.json.JSONArray();
+        for (String[] row : new String[][]{
+                {"流浪地球：特别版", "2026", "https://variant.example/a.m3u8"},
+                {"流浪地球", "2026", "https://exact.example/a.m3u8"},
+                {"流浪地球2", "2026", "https://sequel.example/a.m3u8"},
+                {"流浪地球", "2025", "https://old.example/a.m3u8"}}) {
+            rows.put(new org.json.JSONObject().put("vod_id", 1).put("vod_name", row[0])
+                    .put("vod_year", row[1]).put("type_name", "电影")
+                    .put("vod_play_from", "主线").put("vod_play_url", "正片$" + row[2]));
+        }
+        byte[] data = new org.json.JSONObject().put("list", rows).toString().getBytes(StandardCharsets.UTF_8);
+        try (PlaybackResolver resolver = new PlaybackResolver(snapshot, site ->
+                site.id.equals("site-a") ? (q, t) -> data : (q, t) -> { throw new IOException("down"); })) {
+            List<PlaybackRoute> routes = resolver.resolve("movie:7", "s1:e1", 800);
+            assertEquals(2, routes.size());
+            assertEquals("https://exact.example/a.m3u8", routes.get(0).url);
+            assertEquals("https://variant.example/a.m3u8", routes.get(1).url);
+        }
+    }
+
     @Test public void skipsWrongYearAndKeepsWorkingWhenOneSiteFails() throws Exception {
         CatalogRepository.Snapshot snapshot = snapshot();
         byte[] wrong = cms("流浪地球", "2025", "电影", "旧", "正片$https://old.example/a.m3u8");

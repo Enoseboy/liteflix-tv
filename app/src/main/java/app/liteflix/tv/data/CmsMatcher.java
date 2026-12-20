@@ -34,7 +34,7 @@ import app.liteflix.tv.data.CatalogRepository.Snapshot;
  * in CmsHttpClient; resolved media URLs never cross the WebView bridge.
  */
 public final class CmsMatcher implements AutoCloseable {
-    private static final int PARALLEL = 3, MAX_RESPONSE = 1024 * 1024;
+    private static final int PARALLEL = 4, MAX_RESPONSE = 1024 * 1024;
     private static final Pattern YEAR = Pattern.compile("[0-9]{4}");
 
     public interface Adapter {
@@ -164,7 +164,13 @@ public final class CmsMatcher implements AutoCloseable {
     }
 
     private static List<Hit> parse(String site, byte[] bytes) throws JSONException, InterruptedException {
-        JSONArray list = Wire.object(bytes,MAX_RESPONSE).getJSONArray("list");
+        JSONObject root = Wire.object(bytes,MAX_RESPONSE);
+        JSONArray list = root.optJSONArray("list");
+        if (list == null) {
+            // Several real CMS sites return {code:1,list:null} when the query has no matches.
+            if (root.has("list") && root.isNull("list")) return Collections.emptyList();
+            throw new JSONException("list");
+        }
         Wire.check(list.length() <= 128);
         List<Hit> results = new ArrayList<>();
         int choicesSoFar = 0;

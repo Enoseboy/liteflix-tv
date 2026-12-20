@@ -81,6 +81,15 @@ public final class CmsMatcherTest {
         }
     }
 
+    @Test public void nullListIsEmptyNotFailure() throws Exception {
+        byte[] data = "{\"code\":1,\"msg\":\"empty\",\"list\":null}".getBytes(StandardCharsets.UTF_8);
+        try (CmsMatcher matcher = new CmsMatcher(List.of(new Binding("a",A,(q,t)->data)))) {
+            Result r = matcher.search(snapshot,"没有结果",900);
+            assertEquals(1,r.completed); assertEquals(0,r.failed);
+            assertTrue(r.hits.isEmpty());
+        }
+    }
+
     @Test public void parallelDedupUsesStableUpstreamOrderNotResponseSpeed() throws Exception {
         byte[] first = fixture("影片","2025","甲","正片$https://m.example/a.m3u8");
         byte[] second = fixture("影片","2025","乙","正片$https://m.example/a.m3u8#正片$https://m.example/b.mp4");

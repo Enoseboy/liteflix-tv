@@ -63,14 +63,17 @@ public final class PlaybackResolver implements AutoCloseable {
             query = query.substring(0, query.offsetByCodePoints(0, 96));
         int budget = Math.max(100, Math.min(budgetMs, 12000));
         Result result = matcher.search(snapshot, query, budget);
-        String wanted = normalize(item.title);
         String year = item.date != null && item.date.length() >= 4 ? item.date.substring(0, 4) : "";
         String episodeNumber = episodeNumber(episodeId);
         List<PlaybackRoute> routes = new ArrayList<>();
         Set<String> seenUrls = new HashSet<>();
 
-        for (Hit hit : result.hits) {
-            if (!wanted.equals(normalize(hit.title))) continue;
+        List<Hit> ordered = new ArrayList<>(result.hits);
+        Collections.sort(ordered, (left, right) -> Integer.compare(
+                relevance(item.title, right.title), relevance(item.title, left.title)));
+        for (Hit hit : ordered) {
+            int relevance = relevance(item.title, hit.title);
+            if (relevance < 0) continue;
             if (!year.isEmpty() && !hit.year.isEmpty() && !year.equals(hit.year)) continue;
             Map<String, List<Choice>> byLine = new LinkedHashMap<>();
             for (Choice choice : hit.choices) {
@@ -128,6 +131,22 @@ public final class PlaybackResolver implements AutoCloseable {
     private static String normalize(String title) {
         String folded = Wire.normalize(title == null ? "" : title);
         return PUNCTUATION.matcher(folded).replaceAll("");
+    }
+
+    /** Exact match first, then prefix/suffix/contains; reject attached sequel digits. */
+    private static int relevance(String target, String hit) {
+        String wanted = normalize(target), candidate = normalize(hit);
+        if (wanted.isEmpty() || candidate.isEmpty()) return -1;
+        if (wanted.equals(candidate)) return 100;
+        if (wanted.length() < 2) return -1;
+        int at = candidate.indexOf(wanted);
+        if (at < 0) return -1;
+        int after = at + wanted.length();
+        if (after < candidate.length() && Character.isDigit(candidate.charAt(after))
+                && !Character.isDigit(wanted.charAt(wanted.length() - 1))) return -1;
+        if (at == 0) return 80;
+        if (after == candidate.length()) return 75;
+        return 60;
     }
 
     @Override public void close() { matcher.close(); }
