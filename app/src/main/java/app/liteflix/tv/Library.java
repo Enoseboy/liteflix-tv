@@ -73,20 +73,51 @@ final class Library {
         }
         return 0;
     }
+
+    long resume(PlaybackRoute route) {
+        if (route == null) return 0;
+        synchronized (LOCK) {
+            JSONArray rows = read("history");
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject x = rows.optJSONObject(i);
+                if (!same(x, route.itemId, route.episodeId) || x.optBoolean("completed")) continue;
+                long storedDuration = x.optLong("durationMs");
+                long bound = route.durationMs > 0 ? route.durationMs : storedDuration;
+                if (route.durationMs > 0 && storedDuration > 0
+                        && Math.abs(storedDuration - route.durationMs) > 500) continue;
+                long p = x.optLong("positionMs", 0);
+                return p > 0 && p < bound ? p : 0;
+            }
+        }
+        return 0;
+    }
     // Accepted in process; apply() is not by itself proof of disk durability.
     boolean confirm(LocalRoute route, PlaybackEvidence proof) {
         long ms=proof.checkpoint();
         if (ms<=0 || ms>route.durationMs || !proof.matches(route)) return false;
+        return commit(route.id,route.episode,route.cut,route.durationMs,ms,proof.complete());
+    }
+
+    boolean confirm(PlaybackRoute route, PlaybackEvidence proof) {
+        if (route == null || proof == null || !proof.matches(route)) return false;
+        long ms = proof.checkpoint();
+        long duration = proof.durationMs() > 0 ? proof.durationMs() : route.durationMs;
+        if (ms <= 0 || duration <= 0 || ms > duration) return false;
+        return commit(route.itemId, route.episodeId, route.siteId + "|" + route.line,
+                duration, ms, proof.complete());
+    }
+
+    private boolean commit(String itemId,String episode,String cut,long durationMs,long ms,boolean completed) {
         synchronized (LOCK) {
             try {
                 JSONArray old=read("history");
                 JSONArray keep=new JSONArray().put(new JSONObject()
-                        .put("itemId",route.id).put("episodeId",route.episode).put("cut",route.cut)
-                        .put("positionMs",ms).put("durationMs",route.durationMs)
-                        .put("completed",proof.complete()).put("updatedAtMs",System.currentTimeMillis()));
+                        .put("itemId",itemId).put("episodeId",episode).put("cut",cut)
+                        .put("positionMs",ms).put("durationMs",durationMs)
+                        .put("completed",completed).put("updatedAtMs",System.currentTimeMillis()));
                 for(int i=0; i<old.length()&&keep.length()<MAX_HISTORY;i++){
                     JSONObject row=old.optJSONObject(i);
-                    if(row!=null&&!same(row,route.id,route.episode)) keep.put(row);
+                    if(row!=null&&!same(row,itemId,episode)) keep.put(row);
                 }
                 write("history",keep);
                 return true;

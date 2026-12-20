@@ -13,13 +13,19 @@ import java.util.regex.Pattern;
 public final class PlaybackRoute {
     private static final Pattern HOST = Pattern.compile("(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}");
 
-    public final String itemId, episodeId, siteId, siteName, line, label, format, url;
+    public final String itemId, episodeId, siteId, siteName, title, line, label, format, url;
     public final long durationMs;
 
     public PlaybackRoute(String itemId, String episodeId, String siteId, String siteName,
                          String line, String label, String format, String url, long durationMs) {
+        this(itemId, episodeId, siteId, siteName, label, line, label, format, url, durationMs);
+    }
+
+    public PlaybackRoute(String itemId, String episodeId, String siteId, String siteName,
+                         String title, String line, String label, String format, String url, long durationMs) {
         if (!Policy.id(itemId) || !Policy.episode(episodeId) || !Policy.id(siteId)
                 || siteName == null || siteName.trim().isEmpty() || siteName.length() > 96
+                || title == null || title.length() > 256
                 || line == null || line.length() > 96 || label == null || label.length() > 128
                 || !("HLS".equals(format) || "MP4".equals(format) || "FLV".equals(format))
                 || durationMs < 0 || durationMs > 24L * 3600_000L || !validMediaUrl(url)) {
@@ -29,6 +35,7 @@ public final class PlaybackRoute {
         this.episodeId = episodeId;
         this.siteId = siteId;
         this.siteName = siteName.trim();
+        this.title = title.trim().isEmpty() ? label.trim() : title.trim();
         this.line = line.trim().isEmpty() ? "默认线路" : line.trim();
         this.label = label.trim();
         this.format = format;

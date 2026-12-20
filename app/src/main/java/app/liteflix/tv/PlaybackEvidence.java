@@ -4,7 +4,9 @@ package app.liteflix.tv;
 final class PlaybackEvidence {
     static final long TAIL_MS=1_200L;
     private static final long REPLAY_MS=6_000L;
-    private final LocalRoute route;
+    private final LocalRoute localRoute;
+    private final String routeId, routeEpisode, routeCut;
+    private long routeDurationMs; // -1 until an HLS/progressive source announces its duration
     private final long startMs;
     private long replayFloor=-1;
     private boolean naturalEnd,viewerSeek;
@@ -16,16 +18,29 @@ final class PlaybackEvidence {
     private boolean segmentEarned;
 
     PlaybackEvidence(LocalRoute route, long resumeMs) {
-        this.route = route;
+        if (route == null) throw new IllegalArgumentException("route");
+        this.localRoute = route;
+        this.routeId = route.id; this.routeEpisode = route.episode; this.routeCut = route.cut;
+        this.routeDurationMs = route.durationMs;
         startMs = targetMs = clamp(resumeMs);
     }
+
+    PlaybackEvidence(PlaybackRoute route, long resumeMs) {
+        if (route == null) throw new IllegalArgumentException("route");
+        this.localRoute = null;
+        this.routeId = route.itemId; this.routeEpisode = route.episodeId;
+        this.routeCut = route.siteId + "|" + route.line;
+        this.routeDurationMs = route.durationMs > 0 ? route.durationMs : -1;
+        startMs = targetMs = clamp(resumeMs);
+    }
+
     /**
      * Only for an explicit retry after STATE_ENDED. An isolated last frame
      * cannot prove completion, and resuming the identical tiny tail can loop.
      * Never rebase a seek, a different route, or a changed saved checkpoint.
      */
     static PlaybackEvidence manualRetry(LocalRoute route,long saved,PlaybackEvidence previous) {
-        if(previous==null || previous.route!=route || !previous.naturalEnd || !previous.rendered
+        if(previous==null || previous.localRoute!=route || !previous.naturalEnd || !previous.rendered
                 || previous.viewerSeek || previous.ended || saved<=0 || saved>=route.durationMs
                 || route.durationMs-saved>TAIL_MS) return new PlaybackEvidence(route,saved);
         final long start=Math.max(0,route.durationMs-REPLAY_MS);
@@ -46,8 +61,15 @@ final class PlaybackEvidence {
     // saved row. A deliberate seek wins only after a new verified frame pair.
     long checkpoint() { return replayFloor>=0 ? -1 : earnedMs; }
     long transferMs() { return replayFloor>=0 ? replayFloor : earnedMs>=0 ? earnedMs : startMs; }
+    long durationMs() { return routeDurationMs; }
+    void learnDuration(long durationMs) {
+        if (routeDurationMs <= 0 && durationMs >= 1000L && durationMs <= 24L * 3600_000L) {
+            routeDurationMs = durationMs;
+            targetMs = clamp(targetMs);
+        }
+    }
     void userSeek(long at) { if(!terminal){viewerSeek=true;seek(at);} }
-    private long clamp(long ms) { return Math.max(0, Math.min(ms,route.durationMs - 1)); }
+    private long clamp(long ms) { return Math.max(0, routeDurationMs > 0 ? Math.min(ms,routeDurationMs - 1) : ms); }
     long stamp() { return serial; }
     private void resetPair() { previousUs = -1; previousClock = -1; }
     void rendered() { if (!terminal) rendered = true; }
@@ -68,14 +90,19 @@ final class PlaybackEvidence {
     void posted(long stamp, long ptsUs, long clockMs, long durationMs) {
         if (stamp == serial) frame(ptsUs,clockMs,durationMs);
     }
+    private boolean durationMatches(long durationMs) {
+        if (routeDurationMs > 0) return durationMs > 0 && Math.abs(durationMs - routeDurationMs) <= 500;
+        return durationMs >= 1000L && durationMs <= 24L * 3600_000L;
+    }
     void frame(long ptsUs, long clockMs, long durationMs) {
-        if (terminal || !running || !rendered || !route.durationMatches(durationMs)
+        if (terminal || !running || !rendered || !durationMatches(durationMs)
                 || ptsUs < 0 || ptsUs > (durationMs+100L)*1000L || clockMs < 0
                 || clockMs > durationMs || Math.abs(ptsUs/1000L-clockMs) > 950L) {
             resetPair();
             return;
         }
-        long position = clamp(Math.min(ptsUs/1000L,clockMs));
+        long position = Math.min(routeDurationMs > 0 ? routeDurationMs - 1 : clockMs,
+                Math.min(ptsUs/1000L,clockMs));
         // Do not rebase a requested seek to unrelated frames; an explicit
         // discontinuity may move backwards but ordinary delayed frames cannot.
         if ((!segmentEarned && (Math.abs(clockMs-targetMs)>2000L
@@ -97,12 +124,16 @@ final class PlaybackEvidence {
     void endNormally() {
         if (!terminal) {
             naturalEnd=true;
-            if (segmentEarned && checkpoint()>0 && earnedMs>=route.durationMs-TAIL_MS) ended=true;
+            if (segmentEarned && checkpoint()>0 && routeDurationMs > 0
+                    && earnedMs>=routeDurationMs-TAIL_MS) ended=true;
         }
         release();
     }
     void release() { ++serial; terminal = true; running=false; resetPair(); }
-    boolean matches(LocalRoute other) { return route.compatible(other); }
+    boolean matches(LocalRoute other) { return localRoute != null && localRoute.compatible(other); }
+    boolean matches(PlaybackRoute other) {
+        return other != null && routeId.equals(other.itemId) && routeEpisode.equals(other.episodeId);
+    }
     long earned() { return earnedMs; }
     boolean complete() { return ended; }
 }

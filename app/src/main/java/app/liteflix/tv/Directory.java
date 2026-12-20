@@ -15,7 +15,7 @@ import java.util.Locale;
 /** Publish the compact projection after validation, never during network or disk I/O. */
 final class Directory {
     private final File root;
-    private CatalogRepository source; // worker-thread confined
+    private volatile CatalogRepository source; // worker-thread confined, lock-free snapshot reads
     private volatile Published current;
     private static final class Published {
         final CatalogRepository.Snapshot state;
@@ -52,8 +52,15 @@ final class Directory {
         return json.substring(0,json.length()-1)+","+ext.toString().substring(1);
     }
     private CatalogRepository cache() {
-        if(source==null)source=CatalogRepository.open(root);
-        return source;
+        CatalogRepository current=source;
+        if(current!=null)return current;
+        synchronized(this){
+            if(source==null)source=CatalogRepository.open(root);
+            return source;
+        }
+    }
+    CatalogRepository.Snapshot playbackSnapshot() {
+        return cache().snapshot();
     }
     void open() {
         if(current.state==null)publish(cache().snapshot());
@@ -64,11 +71,11 @@ final class Directory {
     }
     boolean evictDiskOnly() {
         open();
-        return source.clearDiskCache();
+        return cache().clearDiskCache();
     }
     void refresh(boolean force) {
         open();
-        publish(source.refresh(force));
+        publish(cache().refresh(force));
     }
     boolean needsRetry() {
         CatalogRepository.Snapshot state=current.state;

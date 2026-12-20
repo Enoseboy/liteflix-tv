@@ -19,9 +19,13 @@ import org.json.JSONException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import app.liteflix.tv.data.CatalogRepository;
+import app.liteflix.tv.data.LiveResolver;
+import app.liteflix.tv.data.PlaybackResolver;
 
 /** A single trusted packaged HTTPS origin; no proxy, no disk URL and no external Intent routing. */
 public final class MainActivity extends Activity {
@@ -37,10 +41,12 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean syncing=new AtomicBoolean();
     private final AtomicBoolean checking=new AtomicBoolean();
     private final AtomicBoolean clearing=new AtomicBoolean();
+    private final AtomicBoolean resolving=new AtomicBoolean();
     private volatile String lastCheck="{\"state\":\"idle\"}";
     private volatile String lastClear="idle";
     private final ExecutorService releaseWorker=Executors.newSingleThreadExecutor();
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ExecutorService playbackWorker=Executors.newSingleThreadExecutor();
     private volatile boolean resumed, closing;
     private boolean ready;
     private long lastRefreshMs;
@@ -295,6 +301,74 @@ public final class MainActivity extends Activity {
         return true;
     }
 
+    private void tellPlayback(WebView owner, JSONObject payload) {
+        if (owner == null || payload == null) return;
+        final String script = "window.LiteFlixTVHome&&LiteFlixTVHome.onPlayback(" + JSONObject.quote(payload.toString()) + ")";
+        main.post(() -> {
+            if (!closing && resumed && ready && web == owner && web != null)
+                web.evaluateJavascript(script, null);
+        });
+    }
+
+    private void resolvePlaybackTask(WebView owner, String requestId, String itemId, String episodeId) {
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("requestId", requestId).put("itemId", itemId).put("episodeId", episodeId);
+            CatalogRepository.Snapshot snapshot = null;
+            try { snapshot = directory.playbackSnapshot(); } catch (RuntimeException unavailable) { }
+            List<PlaybackRoute> routes = Collections.emptyList();
+            if (snapshot != null && !snapshot.sites().isEmpty()) {
+                try (PlaybackResolver resolver = new PlaybackResolver(snapshot)) {
+                    routes = resolver.resolve(itemId, episodeId, 9000);
+                }
+            }
+            if (routes.isEmpty()) {
+                payload.put("state", "empty");
+            } else {
+                PlaybackSessionStore.Session session = PlaybackSessionStore.SHARED.register(itemId, episodeId, routes);
+                payload.put("state", "ready").put("token", session.token);
+                JSONArray rows = new JSONArray();
+                for (int i = 0; i < session.routes.size(); i++) {
+                    PlaybackRoute route = session.routes.get(i);
+                    rows.put(new JSONObject().put("index", i).put("line", route.line)
+                            .put("label", route.label).put("siteName", route.siteName)
+                            .put("format", route.format));
+                }
+                payload.put("routes", rows);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            payload = new JSONObject();
+            try { payload.put("requestId", requestId).put("state", "cancelled"); } catch (JSONException ignored) { }
+        } catch (RuntimeException | JSONException failed) {
+            payload = new JSONObject();
+            try { payload.put("requestId", requestId).put("state", "error"); } catch (JSONException ignored) { }
+        } finally {
+            resolving.set(false);
+            tellPlayback(owner, payload);
+        }
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    private boolean startResolvedPlayback(PlaybackSessionStore.Session session, int index, boolean live) {
+        if (!resumed || closing || session == null || index < 0 || index >= session.routes.size()
+                || !opening.compareAndSet(false, true)) return false;
+        boolean queued = main.post(() -> {
+            if (closing || !resumed || isFinishing()) { opening.set(false); return; }
+            try {
+                startActivity(new Intent(MainActivity.this, NetworkPlayerActivity.class)
+                        .putExtra("sessionToken", session.token)
+                        .putExtra("routeIndex", index)
+                        .putExtra("live", live));
+            } catch (RuntimeException failed) {
+                opening.set(false);
+                Toast.makeText(MainActivity.this, "播放器启动失败", Toast.LENGTH_SHORT).show();
+            }
+        });
+        if (!queued) opening.set(false);
+        return queued;
+    }
+
     private boolean requestOfficialPage(WebView owner,String id) {
         if (!resumed || closing || owner==null || owner!=web || directory.officialPage(id)==null
                 || !opening.compareAndSet(false,true))return false;
@@ -331,6 +405,38 @@ public final class MainActivity extends Activity {
         @androidx.media3.common.util.UnstableApi
         @JavascriptInterface public boolean play(String id,String episode) {
             return !inactive() && requestPlay(owner,id,episode);
+        }
+        @JavascriptInterface public boolean resolvePlayback(String itemId,String episodeId,String requestId) {
+            if (inactive() || !resumed || !Policy.id(itemId) || !Policy.episode(episodeId)
+                    || requestId == null || !requestId.matches("[A-Za-z0-9_-]{1,48}")
+                    || !resolving.compareAndSet(false, true)) return false;
+            final WebView origin = owner;
+            try {
+                playbackWorker.execute(() -> resolvePlaybackTask(origin, requestId, itemId, episodeId));
+            } catch (java.util.concurrent.RejectedExecutionException stopped) {
+                resolving.set(false);
+                return false;
+            }
+            return true;
+        }
+        @androidx.media3.common.util.UnstableApi
+        @JavascriptInterface public boolean playRoute(String token,int index) {
+            if (inactive() || !resumed) return false;
+            final PlaybackSessionStore.Session session = PlaybackSessionStore.SHARED.get(token);
+            if (session == null || index < 0 || index >= session.routes.size()) return false;
+            return startResolvedPlayback(session, index, session.itemId.startsWith("live:"));
+        }
+        @androidx.media3.common.util.UnstableApi
+        @JavascriptInterface public boolean playLive(String channelId) {
+            if (inactive() || !resumed || channelId == null || !channelId.startsWith("live:")
+                    || !Policy.id(channelId)) return false;
+            CatalogRepository.Snapshot snapshot;
+            try { snapshot = directory.playbackSnapshot(); } catch (RuntimeException unavailable) { return false; }
+            if (snapshot == null) return false;
+            List<PlaybackRoute> routes = new LiveResolver(snapshot).resolve(channelId);
+            if (routes.isEmpty()) return false;
+            final PlaybackSessionStore.Session session = PlaybackSessionStore.SHARED.register(channelId, "s1:e1", routes);
+            return startResolvedPlayback(session, 0, true);
         }
         @JavascriptInterface public boolean openOfficialPage(String id) {
             return !inactive() && requestOfficialPage(owner,id);
@@ -401,6 +507,8 @@ public final class MainActivity extends Activity {
         ready=false;
         worker.shutdownNow();
         releaseWorker.shutdownNow();
+        playbackWorker.shutdownNow();
+        PlaybackSessionStore.SHARED.clear();
         recovery=null;
         dropHome(false);
         super.onDestroy();

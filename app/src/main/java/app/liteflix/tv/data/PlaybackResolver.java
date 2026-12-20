@@ -87,7 +87,7 @@ public final class PlaybackResolver implements AutoCloseable {
                 try {
                     PlaybackRoute route = new PlaybackRoute(itemId, episodeId, choice.siteId,
                             siteNames.containsKey(choice.siteId) ? siteNames.get(choice.siteId) : choice.siteId,
-                            choice.line, choice.label, choice.format, url, 0);
+                            item.title, choice.line, choice.label, choice.format, url, 0);
                     routes.add(route);
                     if (routes.size() >= MAX_ROUTES) return Collections.unmodifiableList(routes);
                 } catch (IllegalArgumentException rejected) {

@@ -28,7 +28,7 @@ public final class LiveResolver {
         try {
             PlaybackRoute route = new PlaybackRoute(id, "s1:e1", "live",
                     item.genre == null || item.genre.isEmpty() ? "直播" : item.genre,
-                    "直连", item.title, format(item.candidate), item.candidate, 0);
+                    item.title, "直连", item.title, format(item.candidate), item.candidate, 0);
             return Collections.singletonList(route);
         } catch (IllegalArgumentException rejected) {
             return Collections.emptyList();
