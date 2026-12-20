@@ -31,6 +31,10 @@ test('web links, live inventory and restricted routes are not native playback cl
   assert.equal(M.describe({type:'live',routeKind:'PAGE'}).kind,'web');
   assert.equal(M.describe({type:'live',routeKind:'DIRECT'}).kind,'live');
   assert.equal(M.describe({type:'live',restricted:true}).kind,'rights');
+  assert.equal(M.livePlayable({type:'live',routeKind:'DIRECT',restricted:false}),true);
+  assert.equal(M.livePlayable({type:'live',routeKind:'DIRECT',restricted:true}),false);
+  assert.equal(M.livePlayable({type:'live',routeKind:'PAGE',restricted:false}),false);
+  assert.equal(M.livePlayable({type:'movies',routeKind:'DIRECT'}),false);
 });
 test('hero wraps one title at a time without auto-selecting a live item',()=>{
   const d=build(21);d.items.push({id:'live:1',title:'A',type:'live'});

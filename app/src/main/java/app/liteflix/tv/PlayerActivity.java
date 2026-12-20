@@ -2,6 +2,7 @@ package app.liteflix.tv;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -119,6 +120,12 @@ public final class PlayerActivity extends Activity {
         p.setMargins(px(78),px(53),px(78),px(53));
         return p;
     }
+    private GradientDrawable rounded(int color,int radius) {
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(px(radius));
+        return shape;
+    }
     private void buildUi() {
         FrameLayout root=new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -132,14 +139,14 @@ public final class PlayerActivity extends Activity {
         }
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
         info=label(32);
-        info.setBackgroundColor(0xd91a2838);
+        info.setBackground(rounded(0xcc1c1c1e,18));
         root.addView(info,edge(Gravity.TOP|Gravity.START));
         notice=label(30);
-        notice.setBackgroundColor(0xdf0d1926);
+        notice.setBackground(rounded(0xcc1c1c1e,18));
         root.addView(notice,edge(Gravity.CENTER));
         bar=new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
-        bar.setBackgroundColor(0xea0e1825);
+        bar.setBackground(rounded(0xcc141416,22));
         bar.setPadding(px(28),px(16),px(28),px(24));
         clock=label(24);
         clock.setGravity(Gravity.START);
@@ -159,7 +166,7 @@ public final class PlayerActivity extends Activity {
         bottom.width=-1;
         root.addView(bar,bottom);
         options=label(30);
-        options.setBackgroundColor(0xf0152536);
+        options.setBackground(rounded(0xcc1c1c1e,22));
         options.setPadding(px(46),px(27),px(46),px(27));
         root.addView(options,edge(Gravity.CENTER));
         setContentView(root);
@@ -626,8 +633,8 @@ public final class PlayerActivity extends Activity {
         for(int i=0;i<controls.length;i++) {
             boolean selected=remote.focus==i;
             controls[i].setText(labels[i]);
-            controls[i].setTextColor(selected?0xff0f2230:0xffeaf2ff);
-            controls[i].setBackgroundColor(selected?0xff98efdf:Color.TRANSPARENT);
+            controls[i].setTextColor(selected?0xffffffff:0xfff5f5f7);
+            controls[i].setBackground(rounded(selected?0xff0a84ff:0x00000000,12));
         }
     }
 }

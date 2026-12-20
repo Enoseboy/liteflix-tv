@@ -190,10 +190,12 @@
       if(d.routeKind==='PAGE')return {kind:'web',label:d.officialPage?'官网入口':'官网待确认',note:d.officialPage?
         '将在应用内独立打开该频道官网，不是直连直播。依赖脚本、登录或触控的页面可能无法观看。返回键回到这里。':
         '官网入口暂未确认，没有自动打开。网页不等于可播放的直播线路。'};
+      if(d.routeKind==='DIRECT')return {kind:'live',label:'直播',note:'直连直播线路；实际是否可播以播放器网络结果为准。'};
       return {kind:'live',label:'直播目录',note:'频道资料已收录，直播线路尚未获准播放。'};
     }
     return {kind:'catalog',label:'片库资料',note:'已收录资料，暂无经确认的可用线路。'};
   }
+  function livePlayable(d){return !!(d&&d.type==='live'&&!d.restricted&&d.routeKind==='DIRECT');}
   // Scope is an allow-list, not a search hint. Missing sections must never fall
   // through to a global result set (which can also contain channels and samples).
   function scopeItems(doc,key,filter={}){
@@ -217,5 +219,5 @@
     const index=Math.max(0,Math.min(total-1,offset|0));
     return {total,index,items:list.slice(index*max,(index+1)*max)};
   }
-  return {imageSpec,parseData,parseLibrary,describe,routeCount,scopeItems,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
+  return {imageSpec,parseData,parseLibrary,describe,livePlayable,routeCount,scopeItems,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
 });

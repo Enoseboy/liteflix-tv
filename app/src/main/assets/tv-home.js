@@ -73,6 +73,7 @@
   let screen = 'home', navKey = 'home', modal = null, savedFocus = null, area = 'nav';
   let query = '', featuredIndex = 0, paintFeatured = null;
   let typing = null, scope='';
+  let playbackSeq=0, detailPlayback=null;
   const searchHistory=new Map();
   const scopeLabels={movies:'电影',series:'剧集',all:'全部片库',youth:'少儿',children:'儿童',
     animation:'动画',englishAnimation:'英语动画',documentary:'纪录片',englishDocumentary:'英文纪录片'};
@@ -938,9 +939,12 @@
     modal=d;detail.hidden=false;shell.inert=true;dialog.replaceChildren();
     const notice=el('p',null,'');notice.setAttribute('role','status');
     const itemId=keyFor(d);
+    const realVod=!d.test&&!d.publisher&&d.type!=='live';
+    const liveDirect=M.livePlayable(d);
     const episodes=(M.parse(bridge.episodes(itemId))||[]).filter(x=>/^s[1-9]\d*:e[1-9]\d*$/.test(x));
     const previous=progress||lib.history.find(x=>x.itemId===itemId&&!x.completed);
     const preferred=previous&&episodes.includes(previous.episodeId)?previous.episodeId:episodes[0];
+    const routesBox=el('div','actions detail-routes');routesBox.hidden=true;
     const state=routes.describe(d);
     const summary=el('p','route-summary',d.summary||state.note);
     summary.dataset.route=state.kind;
@@ -970,6 +974,24 @@
       }
       notice.textContent='已交给原生播放器，画面持续推进后才记录进度。';
     }
+    function startResolve(episode){
+      const chosen=episode||(d.type==='movies'?'s1:e1':'');
+      if(!chosen){notice.textContent='暂无可查找线路的集数。';return;}
+      const requestId='pb'+(++playbackSeq);
+      if(detailPlayback&&detailPlayback.timer)clearTimeout(detailPlayback.timer);
+      detailPlayback={requestId,itemId,episodeId:chosen,notice,routesBox,timer:0};
+      detailPlayback.timer=setTimeout(()=>{
+        if(detailPlayback&&detailPlayback.requestId===requestId){
+          detailPlayback=null;
+          if(modal&&notice.isConnected)notice.textContent='查找线路超时，请重试。';
+        }
+      },15000);
+      notice.textContent='正在查找播放线路…';
+      if(typeof bridge.resolvePlayback!=='function' || !bridge.resolvePlayback(itemId,chosen,requestId)){
+        clearTimeout(detailPlayback.timer);detailPlayback=null;
+        notice.textContent='暂时无法查找播放线路，请稍后重试。';
+      }
+    }
     if (episodes.length&&d.type==='series'){
       const group=el('div','actions detail-episodes');group.setAttribute('aria-label','选择剧集');
       const pageSize=8;
@@ -980,7 +1002,7 @@
         for(const episode of page.items) {
           const prior=lib.history.find(h=>h.itemId===itemId&&h.episodeId===episode);
           const name=epTitle(episode)+(prior?(prior.completed?' · 完':' · '+fmt(prior.positionSeconds)):'');
-          const b=button('pill '+(episode===preferred?'primary':''),name,()=>launch(episode),d.sample?'play':null);
+          const b=button('pill '+(episode===preferred?'primary':''),name,()=>realVod?startResolve(episode):launch(episode),d.sample?'play':null);
           b.dataset.episode=episode;
           if(d.sample)b.addEventListener('focus',()=>{notice.textContent=routeNote(episode);});
           if(episode===preferred){b.id='detail-play';play=b;}
@@ -993,16 +1015,26 @@
       dialog.appendChild(group);
     }else {
       const website=state.kind==='web' && d.officialPage===true;
-      play=button('pill primary',website?'打开官网':d.publisher?'播放正片':d.sample?'播放样片':d.type==='live'?'查看频道状态':'查看线路状态',
+      const liveLabel=liveDirect?'播放直播':d.type==='live'?'查看频道状态':'';
+      play=button('pill primary',website?'打开官网':d.publisher?'播放正片':d.sample?'播放样片':realVod?'播放正片':liveLabel||'查看线路状态',
         ()=>{
-          if(!website){launch(preferred);return;}
-          if(typeof bridge.openOfficialPage==='function' && bridge.openOfficialPage(itemId)){
-            closeDetail();
-          }else notice.textContent='官网入口已变化或暂不可用。请返回频道列表刷新。';
+          if(website){
+            if(typeof bridge.openOfficialPage==='function' && bridge.openOfficialPage(itemId)){
+              closeDetail();
+            }else notice.textContent='官网入口已变化或暂不可用。请返回频道列表刷新。';
+            return;
+          }
+          if(liveDirect){
+            if(typeof bridge.playLive==='function' && bridge.playLive(itemId))notice.textContent='正在打开直播…';
+            else notice.textContent='该频道暂不可播放。';
+            return;
+          }
+          if(realVod){startResolve(preferred);return;}
+          launch(preferred);
         },d.sample?'play':null);
       play.id='detail-play';collection.appendChild(play);
     }
-    notice.textContent=routeNote(preferred);
+    notice.textContent=realVod?'按确定从共享片源查找播放线路；实际起播以播放器为准。':routeNote(preferred);
     const favorite=button('pill','收藏',()=>{
       const status=library.toggleFavorite(itemId);
       if(!status.ok){notice.textContent='收藏未改动：已达上限或片目不可用。';return;}
@@ -1022,10 +1054,50 @@
       remove.id='detail-remove-history';collection.appendChild(remove);
     }
     const back=button('pill','返回栏目',closeDetail,'back');back.id='detail-back';collection.appendChild(back);
-    append(dialog,collection,notice);
+    append(dialog,collection,routesBox,notice);
     putFocus(play||favorite||back,false);
   }
+  function onPlayback(raw){
+    let data;
+    try{data=typeof raw==='string'?JSON.parse(raw):raw;}catch(ignored){return;}
+    if(!data||!detailPlayback||data.requestId!==detailPlayback.requestId)return;
+    if(data.itemId!==detailPlayback.itemId||data.episodeId!==detailPlayback.episodeId)return;
+    const current=detailPlayback;
+    detailPlayback=null;
+    if(current.timer)clearTimeout(current.timer);
+    if(data.state==='ready'&&data.token&&Array.isArray(data.routes)&&data.routes.length){
+      const rows=data.routes.slice(0,8);
+      current.routesBox.replaceChildren();
+      rows.forEach((r,i)=>{
+        const index=Number.isInteger(r.index)?r.index:i;
+        const label=[r.siteName||'线路',r.line||'',r.label||''].filter(Boolean).join(' · ');
+        const b=button('pill'+(i===0?' primary':''),label,()=>{
+          if(typeof bridge.playRoute==='function'&&bridge.playRoute(data.token,index))current.notice.textContent='正在打开播放器…';
+          else current.notice.textContent='无法打开所选线路，请重试。';
+        });
+        b.classList.add('detail-route');
+        b.dataset.routeIndex=String(index);
+        current.routesBox.appendChild(b);
+      });
+      current.routesBox.hidden=false;
+      const first=rows[0];
+      const firstIndex=Number.isInteger(first.index)?first.index:0;
+      if(typeof bridge.playRoute==='function'&&bridge.playRoute(data.token,firstIndex)){
+        current.notice.textContent='已找到 '+rows.length+' 条线路，正在打开播放器…';
+      }else{
+        current.notice.textContent='找到 '+rows.length+' 条线路，按确定播放。';
+      }
+    }else if(data.state==='empty'){
+      current.notice.textContent='暂未找到可用线路，可稍后重试。';
+    }else if(data.state==='cancelled'){
+      current.notice.textContent='已取消查找线路。';
+    }else{
+      current.notice.textContent='查找线路失败，请稍后重试。';
+    }
+  }
   function closeDetail(){
+    if(detailPlayback&&detailPlayback.timer)clearTimeout(detailPlayback.timer);
+    detailPlayback=null;
     if(!modal)return false;
     modal=null;detail.hidden=true;shell.inert=false;dialog.replaceChildren();
     const saved=savedFocus;
@@ -1130,7 +1202,7 @@
   }
   load();
   render();enterMain()||navFocus();
-  window.LiteFlixTVHome={key,changed:update,returned,settingsChanged,artworkEligible,
+  window.LiteFlixTVHome={key,changed:update,returned,settingsChanged,artworkEligible,onPlayback,
     diagnostics:()=>({screen,area,root:parentTab(),zone:scene.zone,scope:screen==='search'?scope:'',aggregate:scene.aggregate,opened:modal&&modal.id,group:document.activeElement.dataset.focusGroup||null,
       active:document.activeElement.dataset.focusKey||document.activeElement.id,featuredIndex,
       featureId:featured[featuredIndex]&&featured[featuredIndex].id,query,revision:doc.revision,
