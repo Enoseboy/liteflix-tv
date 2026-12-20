@@ -33,6 +33,8 @@ test('web links, live inventory and restricted routes are not native playback cl
   assert.equal(M.describe({type:'live',restricted:true}).kind,'rights');
   assert.equal(M.livePlayable({type:'live',routeKind:'DIRECT',restricted:false}),true);
   assert.equal(M.livePlayable({type:'live',routeKind:'DIRECT',restricted:true}),false);
+  assert.equal(M.livePlayable({type:'live',routeKind:'DIRECT',restricted:true,runtimePlayable:true}),true);
+  assert.equal(M.describe({type:'live',routeKind:'DIRECT',restricted:true,runtimePlayable:true}).kind,'live');
   assert.equal(M.livePlayable({type:'live',routeKind:'PAGE',restricted:false}),false);
   assert.equal(M.livePlayable({type:'movies',routeKind:'DIRECT'}),false);
 });

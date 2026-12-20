@@ -149,6 +149,7 @@ final class CatalogData {
             boolean blocked = disk && row.optBoolean("_restricted",false);
             String kind;
             String candidate = "";
+            String runtimeUrl = "";
             if (blocked) {
                 kind = row.getString("_kind");
                 check(kind.equals("DIRECT") || kind.equals("PAGE"));
@@ -158,12 +159,14 @@ final class CatalogData {
                 if (url == null && page == null) continue;
                 URI selected = url != null ? url : page;
                 kind = url != null ? "DIRECT" : "PAGE";
-                // A temporary query is not a durable grant. Keep the channel but discard the address.
+                // A temporary query is not a durable grant. Keep the runtime address only
+                // in memory for this fresh snapshot; encoded/disk forms remain restricted.
                 blocked = selected.getRawQuery() != null || (url==null && !row.optString("url","").isEmpty());
                 if (!blocked) candidate = selected.toASCIIString();
+                else if (url != null && url.getRawQuery() != null) runtimeUrl = selected.toASCIIString();
             }
             if (!result.containsKey(id))
-                result.put(id,Item.channel(id,name,group,kind,candidate,blocked,fail(fail,name)));
+                result.put(id,Item.channel(id,name,group,kind,candidate,runtimeUrl,blocked,fail(fail,name)));
         }
         check(!result.isEmpty());
     }
@@ -259,7 +262,7 @@ final class CatalogData {
     }
     static final class Item {
         final String id, title, type, date, poster, backdrop, summary, country, spec, genre;
-        final String kind, candidate;
+        final String kind, candidate, runtimeUrl;
         final int fail;
         final boolean restricted;
         private final int[] seasons;
@@ -302,14 +305,15 @@ final class CatalogData {
                     check(seasons[i] <= 200);
                 }
             }
-            kind = candidate = "";
+            kind = candidate = runtimeUrl = "";
             restricted = false;
             fail = 0;
         }
 
-        private Item(String id, String name, String group, String kind, String url, boolean guarded, int fail) {
+        private Item(String id, String name, String group, String kind, String url,
+                     String runtimeUrl, boolean guarded, int fail) {
             this.id = id; this.title = name; this.genre = group; this.kind = kind;
-            this.candidate = url; this.restricted = guarded; this.fail = fail;
+            this.candidate = url; this.runtimeUrl = runtimeUrl; this.restricted = guarded; this.fail = fail;
             facts=Classification.UNKNOWN;
             type = "live"; seasons = new int[] {1};
             country = date = summary = poster = backdrop = spec = "";
@@ -319,8 +323,9 @@ final class CatalogData {
         static Item media(String id, JSONArray tuple,Classification.Facts facts) throws JSONException {
             return new Item(id,tuple,facts);
         }
-        static Item channel(String id, String name, String group, String kind, String url, boolean guarded, int fail) {
-            return new Item(id,name,group,kind,url,guarded,fail);
+        static Item channel(String id, String name, String group, String kind, String url,
+                            String runtimeUrl, boolean guarded, int fail) {
+            return new Item(id,name,group,kind,url,runtimeUrl,guarded,fail);
         }
 
         JSONArray tuple() throws JSONException {
@@ -369,6 +374,7 @@ final class CatalogData {
             if(facts.any())json.put("metadata",facts.display());
             if ("live".equals(type)) {
                 json.put("routeKind",kind).put("restricted",restricted).put("fail",fail);
+                if (!runtimeUrl.isEmpty()) json.put("runtimePlayable",true);
                 if (OfficialPage.resolve(this)!=null) json.put("officialPage",true);
             }
             return json;

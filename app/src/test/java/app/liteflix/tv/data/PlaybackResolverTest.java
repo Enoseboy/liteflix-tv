@@ -133,6 +133,35 @@ public final class PlaybackResolverTest {
         }
     }
 
+    @Test public void healthSkipsDisabledSourceAndRecoversFromSuccess() throws Exception {
+        CatalogRepository.Snapshot snapshot = snapshot();
+        SourceHealth health = new SourceHealth();
+        java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(1000);
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        byte[] right = cms("流浪地球", "2026", "电影", "新", "正片$https://new.example/a.m3u8");
+        CmsMatcher.Adapter failing = (q, t) -> { calls.incrementAndGet(); throw new IOException("down"); };
+        CmsMatcher.Adapter working = (q, t) -> { calls.incrementAndGet(); return right; };
+        try (PlaybackResolver r = new PlaybackResolver(snapshot,
+                site -> site.id.equals("site-a") ? failing : null, health, now::get)) {
+            assertTrue(r.resolve("movie:7", "s1:e1", 800).isEmpty());
+            assertEquals(1, health.status("site-a", now.get()).failStreak);
+            assertTrue(r.resolve("movie:7", "s1:e1", 800).isEmpty());
+            assertFalse(health.available("site-a", now.get()));
+            assertEquals(2, calls.get());
+        }
+        try (PlaybackResolver r = new PlaybackResolver(snapshot,
+                site -> site.id.equals("site-a") ? failing : null, health, now::get)) {
+            assertTrue(r.resolve("movie:7", "s1:e1", 800).isEmpty());
+            assertEquals(2, calls.get()); // disabled source was not called again
+        }
+        now.addAndGet(SourceHealth.FIRST_PAUSE_MS);
+        try (PlaybackResolver r = new PlaybackResolver(snapshot,
+                site -> site.id.equals("site-a") ? working : null, health, now::get)) {
+            assertEquals(1, r.resolve("movie:7", "s1:e1", 800).size());
+            assertEquals(0, health.status("site-a", now.get()).failStreak);
+        }
+    }
+
     @Test public void skipsWrongYearAndKeepsWorkingWhenOneSiteFails() throws Exception {
         CatalogRepository.Snapshot snapshot = snapshot();
         byte[] wrong = cms("流浪地球", "2025", "电影", "旧", "正片$https://old.example/a.m3u8");

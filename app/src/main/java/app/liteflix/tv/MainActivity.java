@@ -27,6 +27,7 @@ import app.liteflix.tv.data.CatalogRepository;
 import app.liteflix.tv.data.LiveResolver;
 import app.liteflix.tv.data.PlaybackPlan;
 import app.liteflix.tv.data.PlaybackResolver;
+import app.liteflix.tv.data.SourceHealth;
 
 /** A single trusted packaged HTTPS origin; no proxy, no disk URL and no external Intent routing. */
 public final class MainActivity extends Activity {
@@ -38,6 +39,7 @@ public final class MainActivity extends Activity {
     };
     private Directory directory;
     private Library library;
+    private final SourceHealth sourceHealth = new SourceHealth();
     private final AtomicBoolean opening=new AtomicBoolean();
     private final AtomicBoolean syncing=new AtomicBoolean();
     private final AtomicBoolean checking=new AtomicBoolean();
@@ -320,7 +322,7 @@ public final class MainActivity extends Activity {
             List<PlaybackRoute> routes = Collections.emptyList();
             PlaybackPlan plan = null;
             if (snapshot != null && !snapshot.sites().isEmpty()) {
-                try (PlaybackResolver resolver = new PlaybackResolver(snapshot)) {
+                try (PlaybackResolver resolver = new PlaybackResolver(snapshot, sourceHealth)) {
                     plan = resolver.plan(itemId, episodeId, 9000);
                     routes = plan.routes(episodeId);
                 }

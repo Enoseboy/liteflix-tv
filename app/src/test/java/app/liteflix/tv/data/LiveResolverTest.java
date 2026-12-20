@@ -58,10 +58,13 @@ public final class LiveResolverTest {
         assertEquals("HLS", routes.get(0).format);
         assertEquals("卫视", routes.get(0).siteName);
         List<PlaybackRoute> all = resolver.all();
-        assertEquals(2, all.size());
+        assertEquals(3, all.size());
         assertEquals(direct, all.get(0).itemId);
         assertEquals("FLV", resolver.resolve(flv).get(0).format);
-        assertTrue(resolver.resolve(query).isEmpty());
+        List<PlaybackRoute> signedRoute = resolver.resolve(query);
+        assertEquals(1, signedRoute.size());
+        assertEquals("https://live.example/c.m3u8?token=secret", signedRoute.get(0).url);
+        assertTrue(resolver.resolve(query).size()==1);
         assertTrue(resolver.resolve("live:unknown").isEmpty());
         assertTrue(resolver.resolve("https://evil.example/a.m3u8").isEmpty());
         assertFalse(resolver.officialPage(direct));

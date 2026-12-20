@@ -154,6 +154,7 @@
         sample,publisher,
         boundRoutes:(sample||publisher)?row.boundRoutes:null,
         test:debug,routeKind:row.routeKind||'',restricted:row.restricted===true,
+        runtimePlayable:row.runtimePlayable===true,
         officialPage:type==='live' && row.routeKind==='PAGE' && row.restricted!==true && row.officialPage===true});
     }
     const data=Array.from(map.values());
@@ -186,7 +187,7 @@
     if(d.publisher) return {kind:'publisher',label:'官方授权',note:'使用发布方的完整影片；实际是否起播以播放器为准。'};
     if(d.sample) return {kind:'sample',label:'本地样片',note:'原创测试信号，只验证本地播放，不代表在线片源。'};
     if(d.type==='live') {
-      if(d.restricted)return {kind:'rights',label:'需授权',note:'该频道需要额外访问条件，没有自动打开。'};
+      if(d.restricted&&d.runtimePlayable!==true)return {kind:'rights',label:'需授权',note:'该频道需要额外访问条件，没有自动打开。'};
       if(d.routeKind==='PAGE')return {kind:'web',label:d.officialPage?'官网入口':'官网待确认',note:d.officialPage?
         '将在应用内独立打开该频道官网，不是直连直播。依赖脚本、登录或触控的页面可能无法观看。返回键回到这里。':
         '官网入口暂未确认，没有自动打开。网页不等于可播放的直播线路。'};
@@ -195,7 +196,7 @@
     }
     return {kind:'catalog',label:'片库资料',note:'已收录资料，暂无经确认的可用线路。'};
   }
-  function livePlayable(d){return !!(d&&d.type==='live'&&!d.restricted&&d.routeKind==='DIRECT');}
+  function livePlayable(d){return !!(d&&d.type==='live'&&d.routeKind==='DIRECT'&&(!d.restricted||d.runtimePlayable===true));}
   // Scope is an allow-list, not a search hint. Missing sections must never fall
   // through to a global result set (which can also contain channels and samples).
   function scopeItems(doc,key,filter={}){

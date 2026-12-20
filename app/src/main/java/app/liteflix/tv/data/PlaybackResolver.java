@@ -33,16 +33,30 @@ public final class PlaybackResolver implements AutoCloseable {
     private final Snapshot snapshot;
     private final CmsMatcher matcher;
     private final Map<String, String> siteNames = new HashMap<>();
+    private final SourceHealth health;
+    private final SourceHealth.Clock clock;
 
     public PlaybackResolver(Snapshot snapshot) {
-        this(snapshot, site -> new CmsHttpClient(site.origin));
+        this(snapshot, site -> new CmsHttpClient(site.origin), new SourceHealth(), () -> System.currentTimeMillis());
+    }
+
+    public PlaybackResolver(Snapshot snapshot, SourceHealth health) {
+        this(snapshot, site -> new CmsHttpClient(site.origin), health, () -> System.currentTimeMillis());
     }
 
     PlaybackResolver(Snapshot snapshot, AdapterFactory factory) {
-        Wire.check(snapshot != null && factory != null);
+        this(snapshot, factory, new SourceHealth(), () -> System.currentTimeMillis());
+    }
+
+    PlaybackResolver(Snapshot snapshot, AdapterFactory factory, SourceHealth health, SourceHealth.Clock clock) {
+        Wire.check(snapshot != null && factory != null && health != null && clock != null);
         this.snapshot = snapshot;
+        this.health = health;
+        this.clock = clock;
         List<CmsMatcher.Binding> bindings = new ArrayList<>();
+        long now = clock.millis();
         for (Site site : snapshot.sites()) {
+            if (!health.available(site.id, now)) continue;
             CmsMatcher.Adapter adapter = factory.create(site);
             if (adapter == null) continue;
             bindings.add(new CmsMatcher.Binding(site.id, site.origin, adapter));
@@ -84,6 +98,12 @@ public final class PlaybackResolver implements AutoCloseable {
             query = query.substring(0, query.offsetByCodePoints(0, 96));
         int budget = Math.max(100, Math.min(budgetMs, 12000));
         Result result = matcher.search(snapshot, query, budget);
+        long finishedAt = clock.millis();
+        for (CmsMatcher.SiteOutcome outcome : result.outcomes) {
+            if ("completed".equals(outcome.state)) health.success(outcome.siteId, outcome.ms, finishedAt);
+            else if ("failed".equals(outcome.state) || "timed_out".equals(outcome.state))
+                health.failure(outcome.siteId, finishedAt);
+        }
         String year = item.date != null && item.date.length() >= 4 ? item.date.substring(0, 4) : "";
 
         List<Hit> ordered = new ArrayList<>(result.hits);

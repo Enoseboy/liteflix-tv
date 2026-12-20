@@ -79,9 +79,20 @@ public final class CmsMatcher implements AutoCloseable {
     public static final class Result {
         public final int skipped, failed, timedOut, completed;
         public final List<Hit> hits;
-        private Result(int skipped, int failed, int timedOut, int completed, List<Hit> hits) {
+        public final List<SiteOutcome> outcomes;
+        private Result(int skipped, int failed, int timedOut, int completed, List<Hit> hits,
+                       List<SiteOutcome> outcomes) {
             this.skipped = skipped; this.failed = failed; this.timedOut = timedOut;
             this.completed = completed; this.hits = Collections.unmodifiableList(hits);
+            this.outcomes = Collections.unmodifiableList(outcomes);
+        }
+    }
+
+    public static final class SiteOutcome {
+        public final String siteId, state;
+        public final long ms;
+        SiteOutcome(String siteId, String state, long ms) {
+            this.siteId = siteId; this.state = state; this.ms = Math.max(0, ms);
         }
     }
 
@@ -112,6 +123,8 @@ public final class CmsMatcher implements AutoCloseable {
             ExecutorCompletionService<Batch> queue = new ExecutorCompletionService<>(workers);
             List<Site> sites = snapshot.sites();
             Batch[] ordered = new Batch[sites.size()];
+            Map<Future<Batch>, String> owners = new LinkedHashMap<>();
+            Map<String, SiteOutcome> outcomes = new LinkedHashMap<>();
             int skipped = 0, failed = 0, timedOut = 0, completed = 0;
             for (int i=0; i<sites.size(); ++i) {
                 Site site = sites.get(i);
@@ -122,29 +135,45 @@ public final class CmsMatcher implements AutoCloseable {
                 }
                 final int index = i;
                 try {
-                    running.add(queue.submit(() -> {
-                        long ms = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime());
+                    Future<Batch> task = queue.submit(() -> {
+                        long started = System.nanoTime();
+                        long ms = TimeUnit.NANOSECONDS.toMillis(deadline - started);
                         if (ms <= 0) throw new SocketTimeoutException();
                         byte[] bytes = binding.adapter.search(q, (int)Math.min(ms,5000L));
-                        return new Batch(index,parse(site.id,bytes));
-                    }));
+                        return new Batch(index,site.id,parse(site.id,bytes),
+                                TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started));
+                    });
+                    running.add(task);
+                    owners.put(task, site.id);
                 } catch (RejectedExecutionException saturated) {
                     ++failed;
+                    outcomes.put(site.id, new SiteOutcome(site.id, "failed", 0));
                 }
             }
             for (int pending = running.size(); pending > 0; --pending) {
                 long remaining = deadline - System.nanoTime();
                 Future<Batch> next = queue.poll(Math.max(remaining,0L), TimeUnit.NANOSECONDS);
                 if (next == null) { timedOut += pending; break; }
+                String siteId = owners.get(next);
                 try {
                     Batch batch = next.get();
                     ordered[batch.index] = batch; ++completed;
+                    outcomes.put(batch.siteId, new SiteOutcome(batch.siteId, "completed", batch.ms));
                 } catch (ExecutionException ex) {
-                    if (ex.getCause() instanceof SocketTimeoutException) ++timedOut;
-                    else ++failed; // Do not return transport exception text or signed addresses.
+                    if (ex.getCause() instanceof SocketTimeoutException) {
+                        ++timedOut;
+                        outcomes.put(siteId, new SiteOutcome(siteId, "timed_out", 0));
+                    } else {
+                        ++failed; // Do not return transport exception text or signed addresses.
+                        outcomes.put(siteId, new SiteOutcome(siteId, "failed", 0));
+                    }
                 }
             }
-            return new Result(skipped,failed,timedOut,completed,merge(ordered));
+            for (Map.Entry<Future<Batch>, String> entry : owners.entrySet()) {
+                if (!outcomes.containsKey(entry.getValue()))
+                    outcomes.put(entry.getValue(), new SiteOutcome(entry.getValue(), "timed_out", 0));
+            }
+            return new Result(skipped,failed,timedOut,completed,merge(ordered),new ArrayList<>(outcomes.values()));
         } finally {
             for (Future<Batch> task : running) if (!task.isDone()) task.cancel(true);
             busy.set(false);
@@ -155,8 +184,12 @@ public final class CmsMatcher implements AutoCloseable {
 
     private static final class Batch {
         final int index;
+        final String siteId;
         final List<Hit> hits;
-        Batch(int index, List<Hit> hits) { this.index = index; this.hits = hits; }
+        final long ms;
+        Batch(int index, String siteId, List<Hit> hits, long ms) {
+            this.index = index; this.siteId = siteId; this.hits = hits; this.ms = ms;
+        }
     }
 
     private static String key(String prefix, String value) {

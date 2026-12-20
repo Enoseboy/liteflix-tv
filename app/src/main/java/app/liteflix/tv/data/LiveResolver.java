@@ -39,14 +39,14 @@ public final class LiveResolver {
         String id;
         try { id = Wire.id(channelId); } catch (RuntimeException invalid) { return null; }
         CatalogData.Item item = snapshot.playbackItem(id);
-        if (item == null || !"live".equals(item.type) || !"DIRECT".equals(item.kind)
-                || item.restricted || item.candidate == null || item.candidate.isEmpty()) {
-            return null;
-        }
+        if (item == null || !"live".equals(item.type) || !"DIRECT".equals(item.kind)) return null;
+        String url = item.runtimeUrl != null && !item.runtimeUrl.isEmpty() ? item.runtimeUrl
+                : (!item.restricted ? item.candidate : "");
+        if (url == null || url.isEmpty()) return null;
         try {
             return new PlaybackRoute(id, "s1:e1", "live",
                     item.genre == null || item.genre.isEmpty() ? "直播" : item.genre,
-                    item.title, "直连", item.title, format(item.candidate), item.candidate, 0);
+                    item.title, "直连", item.title, format(url), url, 0);
         } catch (IllegalArgumentException rejected) {
             return null;
         }
