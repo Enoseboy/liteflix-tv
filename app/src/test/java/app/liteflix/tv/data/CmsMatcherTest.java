@@ -68,11 +68,14 @@ public final class CmsMatcherTest {
             assertEquals(1,r.completed); assertEquals(1,r.skipped);
             assertEquals(1,r.hits.size());
             List<Choice> choices = r.hits.get(0).choices;
-            assertEquals(3,choices.size());
+            assertEquals(4,choices.size());
             assertEquals("第一集",choices.get(0).label);
             assertEquals("HLS",choices.get(0).format);
             assertEquals("MP4",choices.get(1).format);
             assertEquals("备用",choices.get(2).line);
+            assertEquals("签名",choices.get(3).label);
+            assertEquals("HLS",choices.get(3).format);
+            assertEquals("https://d.example/x.m3u8?token=private",choices.get(3).candidate.toString());
             assertNotEquals(choices.get(0).id,choices.get(1).id);
             assertThrows(UnsupportedOperationException.class,choices::clear);
         }

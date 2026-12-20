@@ -1,0 +1,134 @@
+package app.liteflix.tv.data;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import app.liteflix.tv.PlaybackRoute;
+import app.liteflix.tv.data.CatalogRepository.Site;
+import app.liteflix.tv.data.CatalogRepository.Snapshot;
+import app.liteflix.tv.data.CmsMatcher.Choice;
+import app.liteflix.tv.data.CmsMatcher.Hit;
+import app.liteflix.tv.data.CmsMatcher.Result;
+
+/**
+ * Native resolver for a catalog item/episode. It only searches sources already
+ * approved in the pinned snapshot and returns opaque native route candidates.
+ */
+public final class PlaybackResolver implements AutoCloseable {
+    public static final int MAX_ROUTES = 24;
+    private static final Pattern PUNCTUATION = Pattern.compile("[\\p{P}\\p{S}]+");
+    private static final Pattern LABEL_NUMBER = Pattern.compile("(?:第\\s*)?0*([0-9]{1,4})(?:\\s*[集话話]|\\b)|\\bEP?\\s*0*([0-9]{1,4})\\b");
+
+    public interface AdapterFactory { CmsMatcher.Adapter create(Site site); }
+
+    private final Snapshot snapshot;
+    private final CmsMatcher matcher;
+    private final Map<String, String> siteNames = new HashMap<>();
+
+    public PlaybackResolver(Snapshot snapshot) {
+        this(snapshot, site -> new CmsHttpClient(site.origin));
+    }
+
+    PlaybackResolver(Snapshot snapshot, AdapterFactory factory) {
+        Wire.check(snapshot != null && factory != null);
+        this.snapshot = snapshot;
+        List<CmsMatcher.Binding> bindings = new ArrayList<>();
+        for (Site site : snapshot.sites()) {
+            CmsMatcher.Adapter adapter = factory.create(site);
+            if (adapter == null) continue;
+            bindings.add(new CmsMatcher.Binding(site.id, site.origin, adapter));
+            siteNames.put(site.id, site.name);
+        }
+        matcher = new CmsMatcher(bindings);
+    }
+
+    public List<PlaybackRoute> resolve(String itemId, String episodeId, int budgetMs)
+            throws InterruptedException {
+        if (itemId == null || episodeId == null || !validId(itemId) || !validEpisode(episodeId)) return Collections.emptyList();
+        CatalogData.Item item = snapshot.playbackItem(itemId);
+        if (item == null || item.type.equals("live") || !item.hasEpisode(episodeId)) return Collections.emptyList();
+        int episodeIndex = item.episodeIndex(episodeId);
+        if (episodeIndex < 0) return Collections.emptyList();
+
+        String query = item.title;
+        if (query.codePointCount(0, query.length()) > 96)
+            query = query.substring(0, query.offsetByCodePoints(0, 96));
+        int budget = Math.max(100, Math.min(budgetMs, 12000));
+        Result result = matcher.search(snapshot, query, budget);
+        String wanted = normalize(item.title);
+        String year = item.date != null && item.date.length() >= 4 ? item.date.substring(0, 4) : "";
+        String episodeNumber = episodeNumber(episodeId);
+        List<PlaybackRoute> routes = new ArrayList<>();
+        Set<String> seenUrls = new HashSet<>();
+
+        for (Hit hit : result.hits) {
+            if (!wanted.equals(normalize(hit.title))) continue;
+            if (!year.isEmpty() && !hit.year.isEmpty() && !year.equals(hit.year)) continue;
+            Map<String, List<Choice>> byLine = new LinkedHashMap<>();
+            for (Choice choice : hit.choices) {
+                String key = choice.siteId + "\n" + choice.line;
+                List<Choice> list = byLine.get(key);
+                if (list == null) { list = new ArrayList<>(); byLine.put(key, list); }
+                list.add(choice);
+            }
+            for (List<Choice> choices : byLine.values()) {
+                Choice choice = choose(choices, episodeIndex, episodeNumber);
+                if (choice == null || choice.candidate == null) continue;
+                String url = choice.candidate.toASCIIString();
+                if (!seenUrls.add(url)) continue;
+                try {
+                    PlaybackRoute route = new PlaybackRoute(itemId, episodeId, choice.siteId,
+                            siteNames.containsKey(choice.siteId) ? siteNames.get(choice.siteId) : choice.siteId,
+                            choice.line, choice.label, choice.format, url, 0);
+                    routes.add(route);
+                    if (routes.size() >= MAX_ROUTES) return Collections.unmodifiableList(routes);
+                } catch (IllegalArgumentException rejected) {
+                    // Unsafe/invalid candidate URL stays out of the route list.
+                }
+            }
+        }
+        return Collections.unmodifiableList(routes);
+    }
+
+    private static boolean validId(String id) {
+        try { return id.equals(Wire.id(id)); } catch (RuntimeException invalid) { return false; }
+    }
+
+    private static boolean validEpisode(String episode) {
+        return episode != null && episode.matches("s[1-9][0-9]{0,3}:e[1-9][0-9]{0,4}");
+    }
+
+    private static String episodeNumber(String episode) {
+        Matcher match = Pattern.compile("^s([1-9][0-9]*):e([1-9][0-9]*)$").matcher(episode);
+        return match.matches() ? match.group(2) : "";
+    }
+
+    private static Choice choose(List<Choice> choices, int index, String episodeNumber) {
+        if (choices.isEmpty()) return null;
+        if (index >= 0 && index < choices.size()) return choices.get(index);
+        for (Choice choice : choices) {
+            String label = choice.label == null ? "" : choice.label;
+            Matcher match = LABEL_NUMBER.matcher(label);
+            while (match.find()) {
+                String number = match.group(1) != null ? match.group(1) : match.group(2);
+                if (number != null && number.equals(episodeNumber)) return choice;
+            }
+        }
+        return null;
+    }
+
+    private static String normalize(String title) {
+        String folded = Wire.normalize(title == null ? "" : title);
+        return PUNCTUATION.matcher(folded).replaceAll("");
+    }
+
+    @Override public void close() { matcher.close(); }
+}

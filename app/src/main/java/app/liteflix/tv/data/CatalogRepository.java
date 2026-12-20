@@ -174,6 +174,8 @@ public final class CatalogRepository {
             CatalogData data = view[d.ordinal()].data;
             return data == null ? null : data.items.get(id);
         }
+        /** Package-private metadata lookup for the native playback resolver. */
+        CatalogData.Item playbackItem(String id) { return item(id); }
         /** O(1) catalog membership, independent of episode availability, grants or playback. */
         public boolean contains(String itemId) { return item(itemId) != null; }
         /** True while any feed has a failed sync (not merely an absent cold cache) to retry sooner. */

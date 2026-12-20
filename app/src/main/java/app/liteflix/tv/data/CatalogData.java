@@ -344,6 +344,18 @@ final class CatalogData {
             return s <= seasons.length && Integer.parseInt(m.group(2)) <= seasons[s-1];
         }
 
+        /** Zero-based order used by CMS episode lists; -1 when the episode does not exist. */
+        int episodeIndex(String ep) {
+            if (!hasEpisode(ep)) return -1;
+            Matcher m = EPISODE.matcher(ep);
+            if (!m.matches()) return -1;
+            int season = Integer.parseInt(m.group(1));
+            int number = Integer.parseInt(m.group(2));
+            int index = 0;
+            for (int i = 0; i < season - 1; i++) index += seasons[i];
+            return index + number - 1;
+        }
+
         JSONObject json(boolean full) throws JSONException {
             JSONObject seasonCounts = new JSONObject();
             for (int i=0; i<seasons.length; i++)

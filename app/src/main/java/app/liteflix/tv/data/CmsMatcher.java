@@ -30,9 +30,8 @@ import app.liteflix.tv.data.CatalogRepository.Site;
 import app.liteflix.tv.data.CatalogRepository.Snapshot;
 
 /**
- * Non-networking aggregation core. No production adapters are bundled.
- * A native caller must explicitly bind an approved site ID AND origin. A search
- * grant is not a media grant. Do not expose this class or its choices as a bridge.
+ * Aggregation core over explicitly approved site bindings. Production HTTP lives
+ * in CmsHttpClient; resolved media URLs never cross the WebView bridge.
  */
 public final class CmsMatcher implements AutoCloseable {
     private static final int PARALLEL = 3, MAX_RESPONSE = 1024 * 1024;
@@ -196,7 +195,7 @@ public final class CmsMatcher implements AutoCloseable {
                     int sep = entry.indexOf('$');
                     String label = sep < 0 ? "" : Wire.text(entry.substring(0,sep),96,true);
                     URI uri = Wire.https(entry.substring(sep+1).trim());
-                    if (uri == null || uri.getRawQuery() != null) continue;
+                    if (uri == null) continue;
                     String path = uri.getRawPath().toLowerCase(Locale.ROOT);
                     String kind = path.endsWith(".m3u8") ? "HLS" : path.endsWith(".mp4") ? "MP4" : "";
                     if (kind.isEmpty()) continue;
