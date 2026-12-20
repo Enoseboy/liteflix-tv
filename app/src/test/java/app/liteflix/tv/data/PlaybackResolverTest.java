@@ -91,6 +91,26 @@ public final class PlaybackResolverTest {
         }
     }
 
+    @Test public void planKeepsAllEpisodeRoutesFromSingleSearch() throws Exception {
+        CatalogRepository.Snapshot snapshot = snapshot();
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        byte[] series = cms("测试剧集", "2026", "剧集", "主线",
+                "第1集$https://media.example/e1.m3u8#第2集$https://media.example/e2.m3u8#第3集$https://media.example/e3.m3u8");
+        try (PlaybackResolver resolver = new PlaybackResolver(snapshot, site ->
+                site.id.equals("site-a") ? (q, t) -> { calls.incrementAndGet(); return series; } : null)) {
+            PlaybackPlan plan = resolver.plan("tv:7", "s1:e1", 800);
+            assertEquals(1, calls.get());
+            assertEquals(List.of("s1:e1", "s1:e2", "s2:e1"), plan.episodeIds);
+            assertEquals("https://media.example/e1.m3u8", plan.routes("s1:e1").get(0).url);
+            assertEquals("https://media.example/e2.m3u8", plan.routes("s1:e2").get(0).url);
+            assertEquals("https://media.example/e3.m3u8", plan.routes("s2:e1").get(0).url);
+            app.liteflix.tv.PlaybackSessionStore.Session session =
+                    new app.liteflix.tv.PlaybackSessionStore().register(plan);
+            assertEquals(3, session.episodeIds.size());
+            assertEquals(1, session.routes("s1:e2").size());
+        }
+    }
+
     @Test public void matchesAnnotatedTitlesAndRanksExactBeforeVariants() throws Exception {
         CatalogRepository.Snapshot snapshot = snapshot();
         org.json.JSONArray rows = new org.json.JSONArray();

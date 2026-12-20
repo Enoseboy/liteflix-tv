@@ -25,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import app.liteflix.tv.data.CatalogRepository;
 import app.liteflix.tv.data.LiveResolver;
+import app.liteflix.tv.data.PlaybackPlan;
 import app.liteflix.tv.data.PlaybackResolver;
 
 /** A single trusted packaged HTTPS origin; no proxy, no disk URL and no external Intent routing. */
@@ -317,16 +318,19 @@ public final class MainActivity extends Activity {
             CatalogRepository.Snapshot snapshot = null;
             try { snapshot = directory.playbackSnapshot(); } catch (RuntimeException unavailable) { }
             List<PlaybackRoute> routes = Collections.emptyList();
+            PlaybackPlan plan = null;
             if (snapshot != null && !snapshot.sites().isEmpty()) {
                 try (PlaybackResolver resolver = new PlaybackResolver(snapshot)) {
-                    routes = resolver.resolve(itemId, episodeId, 9000);
+                    plan = resolver.plan(itemId, episodeId, 9000);
+                    routes = plan.routes(episodeId);
                 }
             }
             if (routes.isEmpty()) {
                 payload.put("state", "empty");
             } else {
-                PlaybackSessionStore.Session session = PlaybackSessionStore.SHARED.register(itemId, episodeId, routes);
-                payload.put("state", "ready").put("token", session.token);
+                PlaybackSessionStore.Session session = PlaybackSessionStore.SHARED.register(plan);
+                payload.put("state", "ready").put("token", session.token)
+                        .put("episodeCount", session.episodeIds.size());
                 JSONArray rows = new JSONArray();
                 for (int i = 0; i < session.routes.size(); i++) {
                     PlaybackRoute route = session.routes.get(i);
@@ -351,13 +355,24 @@ public final class MainActivity extends Activity {
 
     @androidx.media3.common.util.UnstableApi
     private boolean startResolvedPlayback(PlaybackSessionStore.Session session, int index, boolean live) {
-        if (!resumed || closing || session == null || index < 0 || index >= session.routes.size()
-                || !opening.compareAndSet(false, true)) return false;
+        if (session == null || index < 0 || index >= session.routes.size()) return false;
+        return startNetworkPlayer(session.token, index, live);
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    private boolean startLivePlayback(PlaybackSessionStore.LiveSession session) {
+        if (session == null || session.selected < 0 || session.selected >= session.channels.size()) return false;
+        return startNetworkPlayer(session.token, session.selected, true);
+    }
+
+    @androidx.media3.common.util.UnstableApi
+    private boolean startNetworkPlayer(String token, int index, boolean live) {
+        if (!resumed || closing || token == null || !opening.compareAndSet(false, true)) return false;
         boolean queued = main.post(() -> {
             if (closing || !resumed || isFinishing()) { opening.set(false); return; }
             try {
                 startActivity(new Intent(MainActivity.this, NetworkPlayerActivity.class)
-                        .putExtra("sessionToken", session.token)
+                        .putExtra("sessionToken", token)
                         .putExtra("routeIndex", index)
                         .putExtra("live", live));
             } catch (RuntimeException failed) {
@@ -433,10 +448,20 @@ public final class MainActivity extends Activity {
             CatalogRepository.Snapshot snapshot;
             try { snapshot = directory.playbackSnapshot(); } catch (RuntimeException unavailable) { return false; }
             if (snapshot == null) return false;
-            List<PlaybackRoute> routes = new LiveResolver(snapshot).resolve(channelId);
-            if (routes.isEmpty()) return false;
-            final PlaybackSessionStore.Session session = PlaybackSessionStore.SHARED.register(channelId, "s1:e1", routes);
-            return startResolvedPlayback(session, 0, true);
+            LiveResolver resolver = new LiveResolver(snapshot);
+            List<PlaybackRoute> all = resolver.all();
+            int selected = -1;
+            for (int i = 0; i < all.size(); i++) {
+                if (channelId.equals(all.get(i).itemId)) { selected = i; break; }
+            }
+            if (selected < 0) {
+                List<PlaybackRoute> single = resolver.resolve(channelId);
+                if (single.isEmpty()) return false;
+                all = single;
+                selected = 0;
+            }
+            final PlaybackSessionStore.LiveSession session = PlaybackSessionStore.SHARED.registerLive(all, selected);
+            return startLivePlayback(session);
         }
         @JavascriptInterface public boolean openOfficialPage(String id) {
             return !inactive() && requestOfficialPage(owner,id);

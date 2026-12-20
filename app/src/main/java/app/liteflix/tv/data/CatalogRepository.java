@@ -7,6 +7,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -167,6 +168,12 @@ public final class CatalogRepository {
         public List<Site> sites() {
             CatalogData data = view[Document.SOURCES.ordinal()].data;
             return data == null ? Collections.emptyList() : data.sites;
+        }
+        /** Ordered live channel IDs from the pinned live snapshot. */
+        public List<String> liveChannelIds() {
+            CatalogData data = view[Document.LIVE.ordinal()].data;
+            return data == null ? Collections.emptyList()
+                    : Collections.unmodifiableList(new ArrayList<>(data.items.keySet()));
         }
         private CatalogData.Item item(String id) {
             if (id == null || id.length() > 96) return null;

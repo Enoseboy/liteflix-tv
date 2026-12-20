@@ -57,6 +57,9 @@ public final class LiveResolverTest {
         assertEquals("https://live.example/a.m3u8", routes.get(0).url);
         assertEquals("HLS", routes.get(0).format);
         assertEquals("卫视", routes.get(0).siteName);
+        List<PlaybackRoute> all = resolver.all();
+        assertEquals(2, all.size());
+        assertEquals(direct, all.get(0).itemId);
         assertEquals("FLV", resolver.resolve(flv).get(0).format);
         assertTrue(resolver.resolve(query).isEmpty());
         assertTrue(resolver.resolve("live:unknown").isEmpty());

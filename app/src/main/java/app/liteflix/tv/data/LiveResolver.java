@@ -1,5 +1,6 @@
 package app.liteflix.tv.data;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -7,8 +8,9 @@ import java.util.Locale;
 import app.liteflix.tv.PlaybackRoute;
 import app.liteflix.tv.data.CatalogRepository.Snapshot;
 
-/** Resolves an approved live channel from the pinned live.json snapshot. */
+/** Resolves approved live channels from the pinned live.json snapshot. */
 public final class LiveResolver {
+    public static final int MAX_LIVE_CHANNELS = 500;
     private final Snapshot snapshot;
 
     public LiveResolver(Snapshot snapshot) {
@@ -17,21 +19,36 @@ public final class LiveResolver {
     }
 
     public List<PlaybackRoute> resolve(String channelId) {
-        if (channelId == null || !channelId.startsWith("live:")) return Collections.emptyList();
+        PlaybackRoute route = route(channelId);
+        return route == null ? Collections.emptyList() : Collections.singletonList(route);
+    }
+
+    /** Ordered direct channels for the live player's channel switch list. */
+    public List<PlaybackRoute> all() {
+        List<PlaybackRoute> result = new ArrayList<>();
+        for (String id : snapshot.liveChannelIds()) {
+            PlaybackRoute route = route(id);
+            if (route != null) result.add(route);
+            if (result.size() >= MAX_LIVE_CHANNELS) break;
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    private PlaybackRoute route(String channelId) {
+        if (channelId == null || !channelId.startsWith("live:")) return null;
         String id;
-        try { id = Wire.id(channelId); } catch (RuntimeException invalid) { return Collections.emptyList(); }
+        try { id = Wire.id(channelId); } catch (RuntimeException invalid) { return null; }
         CatalogData.Item item = snapshot.playbackItem(id);
         if (item == null || !"live".equals(item.type) || !"DIRECT".equals(item.kind)
                 || item.restricted || item.candidate == null || item.candidate.isEmpty()) {
-            return Collections.emptyList();
+            return null;
         }
         try {
-            PlaybackRoute route = new PlaybackRoute(id, "s1:e1", "live",
+            return new PlaybackRoute(id, "s1:e1", "live",
                     item.genre == null || item.genre.isEmpty() ? "直播" : item.genre,
                     item.title, "直连", item.title, format(item.candidate), item.candidate, 0);
-            return Collections.singletonList(route);
         } catch (IllegalArgumentException rejected) {
-            return Collections.emptyList();
+            return null;
         }
     }
 

@@ -24,6 +24,7 @@ import app.liteflix.tv.data.CmsMatcher.Result;
  */
 public final class PlaybackResolver implements AutoCloseable {
     public static final int MAX_ROUTES = 24;
+    public static final int MAX_PLAN_EPISODES = 200;
     private static final Pattern PUNCTUATION = Pattern.compile("[\\p{P}\\p{S}]+");
     private static final Pattern LABEL_NUMBER = Pattern.compile("(?:第\\s*)?0*([0-9]{1,4})(?:\\s*[集话話]|\\b)|\\bEP?\\s*0*([0-9]{1,4})\\b");
 
@@ -52,11 +53,31 @@ public final class PlaybackResolver implements AutoCloseable {
 
     public List<PlaybackRoute> resolve(String itemId, String episodeId, int budgetMs)
             throws InterruptedException {
-        if (itemId == null || episodeId == null || !validId(itemId) || !validEpisode(episodeId)) return Collections.emptyList();
+        if (itemId == null || episodeId == null || !validId(itemId) || !validEpisode(episodeId))
+            return Collections.emptyList();
         CatalogData.Item item = snapshot.playbackItem(itemId);
-        if (item == null || item.type.equals("live") || !item.hasEpisode(episodeId)) return Collections.emptyList();
-        int episodeIndex = item.episodeIndex(episodeId);
-        if (episodeIndex < 0) return Collections.emptyList();
+        if (item == null || item.type.equals("live") || !item.hasEpisode(episodeId))
+            return Collections.emptyList();
+        return plan(itemId, episodeId, budgetMs).routes(episodeId);
+    }
+
+    /** One CMS search yields routes for the requested episode and its sibling catalog episodes. */
+    public PlaybackPlan plan(String itemId, String episodeId, int budgetMs)
+            throws InterruptedException {
+        if (itemId == null || episodeId == null || !validId(itemId) || !validEpisode(episodeId))
+            throw new IllegalArgumentException("Invalid playback request");
+        CatalogData.Item item = snapshot.playbackItem(itemId);
+        if (item == null || item.type.equals("live") || !item.hasEpisode(episodeId))
+            throw new IllegalArgumentException("Unknown playback item");
+        List<String> allEpisodes = new ArrayList<>(item.episodes());
+        List<String> episodeIds = new ArrayList<>();
+        for (int i = 0; i < allEpisodes.size() && episodeIds.size() < MAX_PLAN_EPISODES; i++)
+            episodeIds.add(allEpisodes.get(i));
+        if (!episodeIds.contains(episodeId)) episodeIds.add(episodeId);
+
+        Map<String, List<PlaybackRoute>> byEpisode = new LinkedHashMap<>();
+        for (String episode : episodeIds) byEpisode.put(episode, new ArrayList<>());
+        Map<String, Set<String>> seenByEpisode = new HashMap<>();
 
         String query = item.title;
         if (query.codePointCount(0, query.length()) > 96)
@@ -64,16 +85,12 @@ public final class PlaybackResolver implements AutoCloseable {
         int budget = Math.max(100, Math.min(budgetMs, 12000));
         Result result = matcher.search(snapshot, query, budget);
         String year = item.date != null && item.date.length() >= 4 ? item.date.substring(0, 4) : "";
-        String episodeNumber = episodeNumber(episodeId);
-        List<PlaybackRoute> routes = new ArrayList<>();
-        Set<String> seenUrls = new HashSet<>();
 
         List<Hit> ordered = new ArrayList<>(result.hits);
         Collections.sort(ordered, (left, right) -> Integer.compare(
                 relevance(item.title, right.title), relevance(item.title, left.title)));
         for (Hit hit : ordered) {
-            int relevance = relevance(item.title, hit.title);
-            if (relevance < 0) continue;
+            if (relevance(item.title, hit.title) < 0) continue;
             if (!year.isEmpty() && !hit.year.isEmpty() && !year.equals(hit.year)) continue;
             Map<String, List<Choice>> byLine = new LinkedHashMap<>();
             for (Choice choice : hit.choices) {
@@ -83,22 +100,27 @@ public final class PlaybackResolver implements AutoCloseable {
                 list.add(choice);
             }
             for (List<Choice> choices : byLine.values()) {
-                Choice choice = choose(choices, episodeIndex, episodeNumber);
-                if (choice == null || choice.candidate == null) continue;
-                String url = choice.candidate.toASCIIString();
-                if (!seenUrls.add(url)) continue;
-                try {
-                    PlaybackRoute route = new PlaybackRoute(itemId, episodeId, choice.siteId,
-                            siteNames.containsKey(choice.siteId) ? siteNames.get(choice.siteId) : choice.siteId,
-                            item.title, choice.line, choice.label, choice.format, url, 0);
-                    routes.add(route);
-                    if (routes.size() >= MAX_ROUTES) return Collections.unmodifiableList(routes);
-                } catch (IllegalArgumentException rejected) {
-                    // Unsafe/invalid candidate URL stays out of the route list.
+                for (int i = 0; i < episodeIds.size(); i++) {
+                    String episode = episodeIds.get(i);
+                    List<PlaybackRoute> routes = byEpisode.get(episode);
+                    if (routes.size() >= MAX_ROUTES) continue;
+                    Choice choice = choose(choices, i, episodeNumber(episode));
+                    if (choice == null || choice.candidate == null) continue;
+                    String url = choice.candidate.toASCIIString();
+                    Set<String> seen = seenByEpisode.get(episode);
+                    if (seen == null) { seen = new HashSet<>(); seenByEpisode.put(episode, seen); }
+                    if (!seen.add(url)) continue;
+                    try {
+                        routes.add(new PlaybackRoute(itemId, episode, choice.siteId,
+                                siteNames.containsKey(choice.siteId) ? siteNames.get(choice.siteId) : choice.siteId,
+                                item.title, choice.line, choice.label, choice.format, url, 0));
+                    } catch (IllegalArgumentException rejected) {
+                        // Unsafe/invalid candidate URL stays out of the route list.
+                    }
                 }
             }
         }
-        return Collections.unmodifiableList(routes);
+        return new PlaybackPlan(itemId, episodeId, episodeIds, byEpisode);
     }
 
     private static boolean validId(String id) {

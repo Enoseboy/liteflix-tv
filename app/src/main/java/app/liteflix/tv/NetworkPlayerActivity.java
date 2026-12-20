@@ -24,6 +24,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -31,8 +32,12 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static app.liteflix.tv.RemoteControls.Action;
 import static app.liteflix.tv.RemoteControls.Layer;
@@ -60,8 +65,11 @@ public final class NetworkPlayerActivity extends Activity {
     private PlaybackRoute[] routes;
     private PlaybackRoute route;
     private PlaybackSessionStore.Session session;
-    private int routeIndex, mode, speed, attempts;
-    private boolean live, stopped, started, paused, failed, completed, incompleteEnd, subtitles = true;
+    private PlaybackSessionStore.LiveSession liveSession;
+    private List<String> episodeIds = Collections.emptyList();
+    private Map<String, List<PlaybackRoute>> episodeRoutes = Collections.emptyMap();
+    private int episodeIndex, routeIndex, mode, speed, attempts, liveFocus;
+    private boolean live, liveMenu, hasTextTracks, stopped, started, paused, failed, completed, incompleteEnd, subtitles = true;
     private boolean pendingStart, foreground;
     private long generation, lastHintUntil, lastSeekAt, lastObserved, timeoutMs;
     private float scale;
@@ -69,13 +77,35 @@ public final class NetworkPlayerActivity extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         String token = getIntent().getStringExtra("sessionToken");
-        session = PlaybackSessionStore.SHARED.get(token);
-        if (session == null) { finish(); return; }
-        int index = getIntent().getIntExtra("routeIndex", 0);
-        if (index < 0 || index >= session.routes.size()) { finish(); return; }
-        routes = session.routes.toArray(new PlaybackRoute[0]);
-        routeIndex = index;
-        live = getIntent().getBooleanExtra("live", session.itemId.startsWith("live:"));
+        boolean requestedLive = getIntent().getBooleanExtra("live", false);
+        int requestedIndex = getIntent().getIntExtra("routeIndex", 0);
+        if (requestedLive) {
+            liveSession = PlaybackSessionStore.SHARED.getLive(token);
+            if (liveSession != null && !liveSession.channels.isEmpty()) {
+                live = true;
+                routes = liveSession.channels.toArray(new PlaybackRoute[0]);
+                routeIndex = Math.max(0, Math.min(liveSession.selected, routes.length - 1));
+                episodeIds = Collections.singletonList(routes[routeIndex].episodeId);
+                episodeRoutes = Collections.singletonMap(episodeIds.get(0),
+                        Collections.singletonList(routes[routeIndex]));
+                episodeIndex = 0;
+                liveFocus = routeIndex;
+            }
+        }
+        if (routes == null) {
+            session = PlaybackSessionStore.SHARED.get(token);
+            if (session == null) { finish(); return; }
+            live = requestedLive || session.itemId.startsWith("live:");
+            routes = session.routes.toArray(new PlaybackRoute[0]);
+            routeIndex = Math.max(0, Math.min(requestedIndex, routes.length - 1));
+            episodeIds = session.episodeIds;
+            Map<String, List<PlaybackRoute>> copy = new LinkedHashMap<>();
+            for (String episode : episodeIds) copy.put(episode, session.routes(episode));
+            episodeRoutes = Collections.unmodifiableMap(copy);
+            episodeIndex = Math.max(0, episodeIds.indexOf(session.episodeId));
+            liveFocus = routeIndex;
+        }
+        if (routes.length == 0) { finish(); return; }
         timeoutMs = StartPolicy.timeoutMs(BuildConfig.DEBUG, BuildConfig.TV_SOFTWARE_DIAGNOSTICS,
                 android.os.Build.DEVICE, android.os.Build.MODEL);
         View stage = new View(this);
@@ -264,6 +294,12 @@ public final class NetworkPlayerActivity extends Activity {
         }
     }
 
+    private void applySubtitles(ExoPlayer active) {
+        if (active == null) return;
+        active.setTrackSelectionParameters(active.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitles).build());
+    }
+
     private void load(int line, long offset) {
         if (stopped || line < 0 || line >= routes.length) return;
         PlaybackRoute next = routes[line];
@@ -272,6 +308,7 @@ public final class NetworkPlayerActivity extends Activity {
         final long token = generation;
         route = next;
         routeIndex = line;
+        liveFocus = line;
         attempts++;
         historyWrites = new HistoryWritePolicy();
         lastObserved = -1;
@@ -279,6 +316,7 @@ public final class NetworkPlayerActivity extends Activity {
         completed = false;
         incompleteEnd = false;
         paused = false;
+        hasTextTracks = false;
         proof = live ? null : new PlaybackEvidence(next, saved);
         final PlaybackWatch attempt = new PlaybackWatch(timeoutMs);
         watch = attempt;
@@ -293,6 +331,21 @@ public final class NetworkPlayerActivity extends Activity {
             surface.setPlayer(active);
             active.addListener(new Player.Listener() {
                 private boolean current() { return !stopped && generation == token && player == active; }
+                @Override public void onTracksChanged(Tracks tracks) {
+                    if (!current()) return;
+                    boolean found = false;
+                    for (Tracks.Group group : tracks.getGroups()) {
+                        if (group.getType() == C.TRACK_TYPE_TEXT && group.length > 0) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (found != hasTextTracks) {
+                        hasTextTracks = found;
+                        if (found) applySubtitles(active);
+                        paint();
+                    }
+                }
                 @Override public void onIsPlayingChanged(boolean playing) {
                     if (!current()) return;
                     if (proof != null) proof.playing(playing);
@@ -367,6 +420,7 @@ public final class NetworkPlayerActivity extends Activity {
             else if ("FLV".equals(route.format)) item.setMimeType(MimeTypes.VIDEO_FLV);
             active.setMediaItem(item.build(), saved);
             active.setPlaybackSpeed(PlaybackDefaults.rate(speed));
+            applySubtitles(active);
             active.setPlayWhenReady(true);
             long now = SystemClock.elapsedRealtime();
             attempt.begin(now, false);
@@ -416,6 +470,40 @@ public final class NetworkPlayerActivity extends Activity {
         paint();
     }
 
+    private void switchLive(int target) {
+        if (!live || target < 0 || target >= routes.length) return;
+        liveMenu = false;
+        if (target == routeIndex && player != null) { paint(); return; }
+        liveFocus = target;
+        attempts = 0;
+        failed = false;
+        completed = false;
+        incompleteEnd = false;
+        paused = false;
+        load(target, 0);
+        hint("正在切换 · " + routes[target].title, 1800);
+    }
+
+    private void switchEpisode(int target) {
+        if (live || target < 0 || target >= episodeIds.size() || target == episodeIndex) return;
+        String episode = episodeIds.get(target);
+        List<PlaybackRoute> next = episodeRoutes.get(episode);
+        if (next == null || next.isEmpty()) {
+            hint("该集暂无可播放线路", 1800);
+            return;
+        }
+        episodeIndex = target;
+        routes = next.toArray(new PlaybackRoute[0]);
+        routeIndex = 0;
+        attempts = 0;
+        failed = false;
+        completed = false;
+        incompleteEnd = false;
+        paused = false;
+        load(0, library.resume(routes[0]));
+        hint("正在播放 · 第 " + (episodeIndex + 1) + " 集", 1800);
+    }
+
     private void seek(long delta) {
         if (player == null || live || failed || completed) return;
         long duration = player.getDuration();
@@ -448,7 +536,44 @@ public final class NetworkPlayerActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         int key = event.getKeyCode();
-        if (stopped || !RemoteControls.handles(key) ||
+        if (stopped) return super.dispatchKeyEvent(event);
+        if (liveMenu) {
+            if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
+            if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_CHANNEL_UP) {
+                liveFocus = Math.max(0, liveFocus - 1);
+                paint();
+            } else if (key == KeyEvent.KEYCODE_DPAD_DOWN || key == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+                liveFocus = Math.min(routes.length - 1, liveFocus + 1);
+                paint();
+            } else if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER
+                    || key == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                liveMenu = false;
+                switchLive(liveFocus);
+            } else if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE
+                    || key == KeyEvent.KEYCODE_MENU) {
+                liveMenu = false;
+                paint();
+            }
+            return true;
+        }
+        if (live && event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (key == KeyEvent.KEYCODE_CHANNEL_UP) {
+                switchLive((routeIndex - 1 + routes.length) % routes.length);
+                return true;
+            }
+            if (key == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+                switchLive((routeIndex + 1) % routes.length);
+                return true;
+            }
+            if (key == KeyEvent.KEYCODE_MENU
+                    || (key == KeyEvent.KEYCODE_DPAD_UP && remote.layer == Layer.HIDDEN)) {
+                liveMenu = true;
+                liveFocus = routeIndex;
+                paint();
+                return true;
+            }
+        }
+        if (!RemoteControls.handles(key) ||
                 (event.getAction() != KeyEvent.ACTION_DOWN && event.getAction() != KeyEvent.ACTION_UP))
             return super.dispatchKeyEvent(event);
         if (event.getAction() != KeyEvent.ACTION_DOWN) return true;
@@ -459,7 +584,7 @@ public final class NetworkPlayerActivity extends Activity {
         long now = SystemClock.elapsedRealtime();
         if ((key == 21 || key == 22 || key == 89 || key == 90) && event.getRepeatCount() > 0 && now - lastSeekAt < 180) return true;
         lastSeekAt = now;
-        remote.validate(generation, 1, routes.length, now);
+        remote.validate(generation, episodeIds.size(), routes.length, now);
         Action a = remote.input(key, event.getRepeatCount(), now);
         switch (a) {
             case PLAY: toggle(true); break;
@@ -467,18 +592,30 @@ public final class NetworkPlayerActivity extends Activity {
             case TOGGLE: toggle(paused || failed || completed || player == null || !player.getPlayWhenReady()); break;
             case REWIND: seek(-10000); break;
             case FORWARD: seek(10000); break;
-            case PREVIOUS: case NEXT: case CHOOSE_EPISODE:
-                if (live) hint("直播模式：单频道播放", 1500);
-                else hint("剧集选择请在详情页操作", 1500);
+            case PREVIOUS:
+                if (live) switchLive((routeIndex - 1 + routes.length) % routes.length);
+                else switchEpisode(episodeIndex - 1);
+                break;
+            case NEXT:
+                if (live) switchLive((routeIndex + 1) % routes.length);
+                else switchEpisode(episodeIndex + 1);
+                break;
+            case CHOOSE_EPISODE:
+                if (live) { liveMenu = true; liveFocus = routeIndex; break; }
+                if (episodeIds.size() == 1) hint("当前只有一集", 1800);
+                else remote.choose(a, episodeIndex, episodeIds.size());
                 break;
             case CHOOSE_ROUTE:
+                if (live) { liveMenu = true; liveFocus = routeIndex; break; }
                 if (routes.length == 1) hint("当前线路：" + route.line + " · 暂无备用", 2000);
                 else remote.choose(a, routeIndex, routes.length);
                 break;
             case CONFIRM: {
-                RemoteControls.Selection selection = remote.take(generation, 1, routes.length);
+                RemoteControls.Selection selection = remote.take(generation, episodeIds.size(), routes.length);
                 if (selection == null) break;
-                if (selection.kind == Action.CHOOSE_ROUTE && selection.index != routeIndex) {
+                if (selection.kind == Action.CHOOSE_EPISODE) {
+                    switchEpisode(selection.index);
+                } else if (selection.kind == Action.CHOOSE_ROUTE && selection.index != routeIndex) {
                     long resume = proof != null ? proof.transferMs() : 0;
                     boolean compatible = routes[selection.index].compatible(route);
                     attempts = 0;
@@ -487,7 +624,12 @@ public final class NetworkPlayerActivity extends Activity {
                 break;
             }
             case SUBTITLES:
-                hint("当前线路暂无字幕", 1200);
+                if (!hasTextTracks) hint("当前线路暂无字幕", 1200);
+                else {
+                    subtitles = !subtitles;
+                    applySubtitles(player);
+                    hint(subtitles ? "字幕已开启" : "字幕已关闭", 1000);
+                }
                 break;
             case ASPECT:
                 mode = (mode + 1) % MODES.length;
@@ -525,39 +667,57 @@ public final class NetworkPlayerActivity extends Activity {
 
     private String time(long ms) { return String.format(Locale.US, "%02d:%02d", ms / 60000, (ms / 1000) % 60); }
 
-    private int episodeNumber() {
-        if (route == null) return 1;
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(":e([1-9][0-9]*)$").matcher(route.episodeId);
-        return m.find() ? Integer.parseInt(m.group(1)) : 1;
+    private String episodeLabel(String episode) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^s([1-9][0-9]*):e([1-9][0-9]*)$").matcher(episode);
+        return m.matches() ? "第 " + m.group(1) + " 季 · 第 " + m.group(2) + " 集" : episode;
+    }
+
+    private String liveListText() {
+        StringBuilder msg = new StringBuilder("直播频道");
+        int first = Math.max(0, Math.min(liveFocus - 3, routes.length - 7));
+        for (int i = first; i < Math.min(routes.length, first + 7); i++) {
+            msg.append("\n\n").append(liveFocus == i ? "▶   " : "     ");
+            msg.append(routes[i].title).append("  ·  ").append(routes[i].siteName);
+            if (i == routeIndex) msg.append("   当前");
+        }
+        return msg.append("\n\n上下选择  ·  确定切换  ·  返回关闭").toString();
     }
 
     private void paint() {
         if (stopped || route == null || notice == null) return;
         long now = SystemClock.elapsedRealtime();
-        remote.validate(generation, 1, routes.length, now);
-        boolean panel = remote.layer == Layer.BAR, chooser = remote.layer == Layer.CHOOSER;
+        remote.validate(generation, episodeIds.size(), routes.length, now);
+        boolean panel = remote.layer == Layer.BAR;
+        boolean chooser = remote.layer == Layer.CHOOSER && !liveMenu;
+        boolean overlay = liveMenu || chooser;
         boolean buffering = player != null && player.getPlaybackState() == Player.STATE_BUFFERING;
         if (incompleteEnd) notice.setText("未确认播完  ·  确定重试  /  返回详情");
         else if (failed) notice.setText("播放失败  ·  确定重试  /  返回详情");
         else if (completed) notice.setText("播放结束  ·  确定重播  /  返回详情");
         else if (paused && now >= lastHintUntil) notice.setText("已暂停");
         else if (!paused && now >= lastHintUntil && buffering) notice.setText("正在缓冲");
-        notice.setVisibility(!chooser && (paused || failed || completed || buffering || now < lastHintUntil) ? View.VISIBLE : View.GONE);
-        info.setVisibility(remote.layer == Layer.INFO ? View.VISIBLE : View.GONE);
-        if (remote.layer == Layer.INFO)
-            info.setText(getString(R.string.player_info, route.title, episodeNumber(), route.siteName + " · " + route.line));
-        bar.setVisibility(panel ? View.VISIBLE : View.GONE);
-        options.setVisibility(chooser ? View.VISIBLE : View.GONE);
-        if (chooser) {
+        notice.setVisibility(!overlay && (paused || failed || completed || buffering || now < lastHintUntil) ? View.VISIBLE : View.GONE);
+        info.setVisibility(remote.layer == Layer.INFO && !overlay ? View.VISIBLE : View.GONE);
+        if (remote.layer == Layer.INFO && !overlay)
+            info.setText(live ? getString(R.string.player_info, route.title, 1, route.siteName + " · " + route.line)
+                    : getString(R.string.player_info, route.title, episodeIndex + 1, route.siteName + " · " + route.line));
+        bar.setVisibility(panel && !overlay ? View.VISIBLE : View.GONE);
+        options.setVisibility(overlay ? View.VISIBLE : View.GONE);
+        if (liveMenu) {
+            options.setText(liveListText());
+        } else if (chooser) {
             StringBuilder msg = new StringBuilder(remote.chooserKind == Action.CHOOSE_EPISODE ? "选择剧集" : "切换线路");
             int first = Math.max(0, Math.min(remote.choice - 3, remote.count - 7));
             for (int i = first; i < Math.min(remote.count, first + 7); i++) {
                 msg.append("\n\n").append(remote.choice == i ? "▶   " : "     ");
-                msg.append(routes[i].siteName).append(" · ").append(routes[i].line);
+                if (remote.chooserKind == Action.CHOOSE_EPISODE)
+                    msg.append(episodeLabel(episodeIds.get(i)));
+                else
+                    msg.append(routes[i].siteName).append(" · ").append(routes[i].line);
             }
             options.setText(msg);
         }
-        if (!panel) return;
+        if (!panel || overlay) return;
         long pos = player == null ? 0 : Math.max(0, player.getCurrentPosition());
         long duration = live ? 0 : (proof != null && proof.durationMs() > 0 ? proof.durationMs()
                 : player != null ? player.getDuration() : route.durationMs);
@@ -565,13 +725,15 @@ public final class NetworkPlayerActivity extends Activity {
             clock.setText(route.title + "  ·  直播  " + route.siteName + " · " + route.line);
             progress.setProgress(0);
         } else {
-            clock.setText(getString(R.string.player_clock, route.title, episodeNumber(), time(pos),
+            clock.setText(getString(R.string.player_clock, route.title, episodeIndex + 1, time(pos),
                     time(duration > 0 ? duration : route.durationMs), route.siteName + " · " + route.line));
             progress.setProgress(duration > 0 ? (int) Math.min(10000L, 10000L * pos / duration) : 0);
         }
         String[] labels = { "退 10 秒", failed ? "重试" : completed ? "重播" : paused ? "继续" : "暂停", "进 10 秒",
-                live ? "单频道" : "单集", routes.length == 1 ? "单线路" : "线路",
-                "无字幕", MODE_NAMES[mode], PlaybackDefaults.rate(speed) + " ×" };
+                live ? "频道" : (episodeIds.size() == 1 ? "单集" : "选集"),
+                routes.length == 1 ? "单线路" : "线路",
+                !hasTextTracks ? "无字幕" : subtitles ? "字幕 开" : "字幕 关",
+                MODE_NAMES[mode], PlaybackDefaults.rate(speed) + " ×" };
         for (int i = 0; i < controls.length; i++) {
             boolean selected = remote.focus == i;
             controls[i].setText(labels[i]);

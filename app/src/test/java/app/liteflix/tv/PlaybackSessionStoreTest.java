@@ -56,6 +56,23 @@ public final class PlaybackSessionStoreTest {
         assertThrows(UnsupportedOperationException.class, () -> session.routes.clear());
     }
 
+    @Test public void liveSessionCarriesOrderedChannelsAndSelection() {
+        AtomicLong now = new AtomicLong(1000);
+        PlaybackSessionStore store = new PlaybackSessionStore(now::get, 5000);
+        PlaybackRoute a = new PlaybackRoute("live:aaa", "s1:e1", "live", "央视", "频道A", "直连", "频道A", "HLS", "https://live.example/a.m3u8", 0);
+        PlaybackRoute b = new PlaybackRoute("live:bbb", "s1:e1", "live", "卫视", "频道B", "直连", "频道B", "FLV", "https://live.example/b.flv", 0);
+        PlaybackSessionStore.LiveSession session = store.registerLive(Arrays.asList(a, b), 1);
+        assertTrue(session.token.matches("[0-9a-f]{32}"));
+        assertEquals(2, session.channels.size());
+        assertEquals(1, session.selected);
+        assertSame(session, store.getLive(session.token));
+        assertNull(store.get(session.token));
+        assertThrows(IllegalArgumentException.class, () -> store.registerLive(Collections.singletonList(route("movie:7", "s1:e1", "https://media.example/a.m3u8")), 0));
+        assertThrows(IllegalArgumentException.class, () -> store.registerLive(Arrays.asList(a, b), 2));
+        store.clear();
+        assertNull(store.getLive(session.token));
+    }
+
     @Test public void boundedStoreEvictsOldestAndCapsRouteCount() {
         AtomicLong now = new AtomicLong(1000);
         PlaybackSessionStore store = new PlaybackSessionStore(now::get, 60000);
