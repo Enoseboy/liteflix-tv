@@ -112,9 +112,11 @@ public final class CatalogRepositoryTest {
 
     @Test public void coldOfflineDoesNotInventData() throws Exception {
         assertEquals(0, calls);
+        assertFalse(repo.snapshot().needsRetry());
         failure = new IOException("do not print secretXYZ");
         Snapshot s = repo.refresh(false);
         assertEquals(3, calls);
+        assertTrue(s.needsRetry());
         assertEquals(0, s.toCompactJson().getJSONArray("items").length());
         for (String key : List.of("catalog","sources","live")) {
             assertTrue(status(s,key).getBoolean("stale"));
@@ -256,10 +258,12 @@ public final class CatalogRepositoryTest {
 
     @Test public void timeoutRetainsSnapshotThenRetriesOnlyStaleFeeds() throws Exception {
         Snapshot good = repo.refresh(false);
+        assertFalse(good.needsRetry());
         long before = now;
         now += 1_800_000;
         failure = new SocketTimeoutException("secretXYZ");
         Snapshot err = repo.refresh(false);
+        assertTrue(err.needsRetry());
         assertEquals(good.revision(),err.revision());
         assertEquals(before,status(err,"live").getLong("lastSuccessMs"));
         assertEquals("timeout",status(err,"live").getString("error"));
@@ -271,7 +275,9 @@ public final class CatalogRepositoryTest {
         assertFalse(status(partial,"catalog").getBoolean("stale"));
         assertEquals(3,status(partial,"live").getInt("count"));
         answers.put(Document.LIVE,LIVE);
-        assertFalse(status(repo.refresh(false),"live").getBoolean("stale"));
+        Snapshot healed=repo.refresh(false);
+        assertFalse(status(healed,"live").getBoolean("stale"));
+        assertFalse(healed.needsRetry());
         assertEquals(10,calls);
     }
 

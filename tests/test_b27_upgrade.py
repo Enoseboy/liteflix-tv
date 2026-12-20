@@ -1,4 +1,3 @@
-import hashlib
 import sys
 import unittest
 from pathlib import Path
@@ -41,8 +40,13 @@ class UpgradeGateTest(unittest.TestCase):
             with self.subTest(old=old["ui_sha256"]), self.assertRaisesRegex(ValueError, "UI"):
                 g.compare(old, new, "1"*64)
 
-    def test_expected_asset_from_repo(self):
-        self.assertEqual(g.AFTER, hashlib.sha256((ROOT / "app/src/main/assets/tv-home.js").read_bytes()).hexdigest())
+    def test_b27_asset_pin_is_historical_only(self):
+        # BEFORE/AFTER verify the already delivered B27 pair (05217bf). Later
+        # iterations intentionally change tv-home.js, so repository bytes are
+        # no longer pinned to the historical B27 corrected candidate.
+        self.assertRegex(g.BEFORE, "^[0-9a-f]{64}$")
+        self.assertRegex(g.AFTER, "^[0-9a-f]{64}$")
+        self.assertNotEqual(g.BEFORE, g.AFTER)
 
     def test_parse_tool_output(self):
         self.assertEqual(g.parse_signing(self.sig), "a"*64)

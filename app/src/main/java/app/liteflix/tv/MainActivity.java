@@ -45,10 +45,15 @@ public final class MainActivity extends Activity {
     private boolean ready;
     private long lastRefreshMs;
     private boolean cacheOpened;
+    private static final long REFRESH_MS=1800000L, RETRY_MS=60000L;
+    private boolean refreshDue() {
+        long elapsed=android.os.SystemClock.elapsedRealtime()-lastRefreshMs;
+        return elapsed>=(directory.needsRetry()?RETRY_MS:REFRESH_MS);
+    }
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (closing || !resumed || web==null) return;
-            if (android.os.SystemClock.elapsedRealtime()-lastRefreshMs >= 1800000) refresh(false);
+            if (refreshDue()) refresh(false);
             web.postDelayed(this,60000);
         }
     };
@@ -379,7 +384,7 @@ public final class MainActivity extends Activity {
         opening.set(false);
         if (web!=null) { web.onResume(); web.postDelayed(poll,60000); }
         tell("returned");
-        if (ready && android.os.SystemClock.elapsedRealtime()-lastRefreshMs>=1800000) refresh(false);
+        if (ready && refreshDue()) refresh(false);
     }
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);

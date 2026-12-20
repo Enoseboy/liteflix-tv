@@ -108,8 +108,9 @@
     n.dataset.focusKey=key;
     n.addEventListener('focus',()=>{
       area='main';
-      memory.set(screen,key);
-      rowMemory.set(screen+'|'+group,key);
+      const actual=n.dataset.focusKey||key;
+      memory.set(screen,actual);
+      rowMemory.set(screen+'|'+group,actual);
     });
     return n;
   }
@@ -118,6 +119,13 @@
     n.focus({preventScroll:true});
     if (scroll && view.contains(n)) n.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});
     return document.activeElement===n;
+  }
+  function scrollByStep(box,direction) {
+    if(!box || box.scrollHeight<=box.clientHeight)return false;
+    const before=box.scrollTop;
+    const step=Math.max(120,Math.round(box.clientHeight*0.35));
+    box.scrollTop=Math.max(0,Math.min(box.scrollHeight-box.clientHeight,before+(direction==='down'?step:-step)));
+    return box.scrollTop!==before;
   }
   function navFocus() { return putFocus(navButtons.get(parentTab())||navButtons.get("home"),false); }
   function enterMain() {
@@ -924,6 +932,7 @@
     soap:'肥皂剧',talk:'访谈','war-politics':'战争政治'
   };
   function openDetail(d, progress=null, fromHistory=false){
+    rememberScroll();
     const active=document.activeElement, rail=active&&active.closest('[data-rail]');
     savedFocus={key:active&&active.dataset.focusKey,scroll:view.scrollTop,x:rail?rail.scrollLeft:0,rail:rail&&rail.dataset.rail};
     modal=d;detail.hidden=false;shell.inert=true;dialog.replaceChildren();
@@ -1021,7 +1030,8 @@
     modal=null;detail.hidden=true;shell.inert=false;dialog.replaceChildren();
     const saved=savedFocus;
     if(queued){queued=false;restoring=saved&&saved.key||'';load();render();restoring='';}else if(['home','favorites','history'].includes(screen))render();
-    view.scrollTop=saved&&saved.scroll||0;
+    if(saved)scrollMemory.set(screen,saved.scroll||0);
+    restoreScroll();
     if(saved&&saved.rail){
       const rail=[...view.querySelectorAll('[data-rail]')].find(x=>x.dataset.rail===saved.rail);
       if(rail)rail.scrollLeft=saved.x;
@@ -1035,7 +1045,9 @@
       const buttons=[...(typing?keyboardBody:dialog).querySelectorAll('button')];
       const dst=window.LiteFlixTVNav.findNext(from.getBoundingClientRect(),
         buttons.filter(x=>x!==from).map(el=>({el,rect:el.getBoundingClientRect()})),direction);
-      if(dst){putFocus(dst.el,false);dst.el.scrollIntoView({block:'nearest',inline:'nearest'});}return true;
+      if(dst){putFocus(dst.el,false);dst.el.scrollIntoView({block:'nearest',inline:'nearest'});}
+      else if(direction==='up'||direction==='down')scrollByStep(typing?keyboard:dialog,direction);
+      return true;
     }
     if (area==='nav') {
       const i=screens.findIndex(([id])=>id===navKey);
@@ -1057,13 +1069,15 @@
     const groups=groupList(), i=groups.indexOf(group), j=i+(direction==='up'?-1:1), next=groups[j];
     if (next) {
       const destination=candidates(next);
+      if(!destination.length)return true;
       const column=Math.max(0,candidates(group).indexOf(active));
       const remembered=findCard(rowMemory.get(screen+'|'+next));
       const selected=destination.find(b=>b.getAttribute('aria-pressed')==='true');
       if(selected){putFocus(selected);return true;}
       const originalColumn=destination[Math.min(column,destination.length-1)];
-      putFocus(remembered&&destination.includes(remembered)?remembered:originalColumn);
-    }
+      const fallback=(group==='query'||group==='toolbar')?destination[0]:originalColumn;
+      putFocus(remembered&&destination.includes(remembered)?remembered:fallback);
+    } else if(direction==='up'||direction==='down') scrollByStep(view,direction);
     return true;
   }
   function key(action) {
@@ -1072,7 +1086,7 @@
     if (action==='back') {
       if(typing)return closeKeyboard(false);
       if (modal) return closeDetail();
-      if (branchStack.length&&area==='main') return returnToParent();
+      if (branchStack.length) return returnToParent();
       if (area==='main') return navFocus();
       if (screen!=='home') { rememberScroll(); branchStack.length=0;screen='home'; render(); restoreScroll(); return navFocus(); }
       return false; // let the host handle Back at the root.

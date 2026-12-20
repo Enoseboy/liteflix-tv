@@ -28,7 +28,7 @@ public final class CatalogStoreTest {
     private static final class FakeConnection extends HttpsURLConnection {
         final int code;
         boolean closed, read;
-        FakeConnection(String url, int code) throws Exception { super(new URL(url)); this.code = code; }
+        FakeConnection(String url, int code) throws IOException { super(new URL(url)); this.code = code; }
         @Override public void connect() {}
         @Override public void disconnect() { closed = true; }
         @Override public boolean usingProxy() { return false; }
@@ -57,12 +57,43 @@ public final class CatalogStoreTest {
             assertThrows(IOException.class,()->CatalogStore.download(d,wrong));
             assertFalse(wrong.read);
         }
+        for (String url : CatalogStore.candidates(d)) {
+            if (url.equals(d.endpoint())) continue;
+            FakeConnection mirror = new FakeConnection(url,200);
+            assertArrayEquals(BODY,CatalogStore.download(d,mirror));
+            assertTrue(mirror.read); assertTrue(mirror.closed);
+            for (String wrongUrl : new String[]{url+"?x=y",url+"/more",
+                    url.replace(".json",".txt"),Document.LIVE.endpoint()}) {
+                FakeConnection wrong = new FakeConnection(wrongUrl,200);
+                assertThrows(IOException.class,()->CatalogStore.download(d,wrong));
+                assertFalse(wrong.read);
+            }
+        }
         for (int code : new int[]{204,206,301,302,304,403,404,500}) {
             FakeConnection denied = new FakeConnection(d.endpoint(),code);
             assertThrows(IOException.class,()->CatalogStore.download(d,denied));
             assertTrue(denied.closed);
             assertFalse(denied.read);
         }
+    }
+
+    @Test public void fallsBackThroughFixedMirrorsOnlyWhenNeeded() throws Exception {
+        Document d=Document.SOURCES;
+        java.util.List<String> tried=new java.util.ArrayList<>();
+        byte[] got=CatalogStore.download(d,url->{
+            tried.add(url);
+            if(tried.size()==1)throw new SocketTimeoutException("primary");
+            return new FakeConnection(url,200);
+        });
+        assertArrayEquals(BODY,got);
+        assertEquals(CatalogStore.candidates(d).subList(0,2),tried);
+        java.util.List<String> all=new java.util.ArrayList<>();
+        IOException last=assertThrows(IOException.class,()->CatalogStore.download(d,url->{
+            all.add(url);
+            throw new IOException("fail-"+all.size());
+        }));
+        assertEquals(CatalogStore.candidates(d),all);
+        assertEquals("fail-"+CatalogStore.candidates(d).size(),last.getMessage());
     }
 
     @Test public void chunkedReadLengthCapAndTimeoutAreEnforced() throws Exception {

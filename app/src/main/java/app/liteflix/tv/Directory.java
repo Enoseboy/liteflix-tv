@@ -70,6 +70,10 @@ final class Directory {
         open();
         publish(source.refresh(force));
     }
+    boolean needsRetry() {
+        CatalogRepository.Snapshot state=current.state;
+        return state!=null && state.needsRetry();
+    }
     private void publish(CatalogRepository.Snapshot state) {
         try {
             JSONObject doc=state!=null ? state.toCompactJson() :

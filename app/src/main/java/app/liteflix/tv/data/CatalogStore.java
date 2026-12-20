@@ -13,6 +13,7 @@ import java.net.URL;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.HttpsURLConnection;
@@ -24,15 +25,38 @@ final class CatalogStore {
     private static final int MAGIC = 0x4c465431; // LFT1; bump when changing wire or file format.
     private static final int HEADER_SIZE = 4 + 4 + 8 + 4;
     private static final int HASH_SIZE = 32;
+    private static final String GH_PROXY = "https://gh-proxy.com/";
+    private static final String GH_PROXY_NET = "https://ghproxy.net/";
+    private static final String JSDELIVR = "https://fastly.jsdelivr.net/gh/Enoseboy/liteflix-catalog@main/";
     private final File dir;
     CatalogStore(File dir) { this.dir = dir; }
 
+    /** Fixed public data paths only, in fallback order. Redirects and other hosts stay forbidden. */
+    static List<String> candidates(Document doc) {
+        String raw = doc.endpoint();
+        return List.of(raw, GH_PROXY + raw, GH_PROXY_NET + raw, JSDELIVR + doc.key() + ".json");
+    }
+
+    interface Opener { HttpsURLConnection open(String url) throws IOException; }
+
     static byte[] download(Document doc) throws IOException {
-        return download(doc, (HttpsURLConnection) new URL(doc.endpoint()).openConnection());
+        return download(doc, url -> (HttpsURLConnection) new URL(url).openConnection());
+    }
+
+    static byte[] download(Document doc, Opener opener) throws IOException {
+        IOException failure = null;
+        for (String url : candidates(doc)) {
+            try {
+                return download(doc, opener.open(url));
+            } catch (IOException failed) {
+                failure = failed;
+            }
+        }
+        throw failure != null ? failure : new IOException("network");
     }
 
     static byte[] download(Document doc, HttpsURLConnection connection) throws IOException {
-        if (!doc.endpoint().equals(connection.getURL().toExternalForm())) {
+        if (!candidates(doc).contains(connection.getURL().toExternalForm())) {
             connection.disconnect();
             throw new IOException("origin");
         }
