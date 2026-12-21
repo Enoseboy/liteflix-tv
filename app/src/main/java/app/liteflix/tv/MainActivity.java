@@ -483,6 +483,20 @@ public final class MainActivity extends Activity {
                         .toString();
             } catch(JSONException bad) { return "{}"; }
         }
+        @JavascriptInterface public String sourceHealth() {
+            if (inactive()) return "[]";
+            try {
+                JSONArray rows = new JSONArray();
+                for (SourceHealth.Status status : MainActivity.this.sourceHealth.statuses(System.currentTimeMillis())) {
+                    rows.put(new JSONObject().put("siteId", status.siteId)
+                            .put("failStreak", status.failStreak)
+                            .put("disableCount", status.disableCount)
+                            .put("permanent", status.permanent)
+                            .put("disabledUntil", status.disabledUntil));
+                }
+                return rows.toString();
+            } catch (JSONException bad) { return "[]"; }
+        }
         @JavascriptInterface public boolean checkUpdate() { return !inactive() && startCheck(); }
         @JavascriptInterface public boolean clearCatalogCache() { return !inactive() && clearDiskCache(); }
         @JavascriptInterface public boolean cycleDefault(String name) {

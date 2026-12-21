@@ -1,7 +1,10 @@
 package app.liteflix.tv.data;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -109,6 +112,21 @@ public final class SourceHealth {
     }
 
     public synchronized void clear() { states.clear(); }
+
+    public synchronized List<Status> statuses(long now) {
+        List<Status> result = new ArrayList<>();
+        Iterator<Map.Entry<String, State>> it = states.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, State> entry = it.next();
+            State s = entry.getValue();
+            if (now < s.lastSeen || now - s.lastSeen >= STALE_MS) {
+                it.remove();
+                continue;
+            }
+            result.add(new Status(entry.getKey(), s));
+        }
+        return Collections.unmodifiableList(result);
+    }
 
     public synchronized int tracked() {
         return states.size();

@@ -781,6 +781,19 @@
       error:'部分缓存未清理，请稍后再试。'}[controls.cache]||'仅清理目录文件，不删除收藏、观看记录和偏好。');
     const group=append(el('div','actions'),b,clear);
     append(panel,details,group,el('p','sync-note',cacheNote));
+    let healthRows=[];
+    try{
+      const rawHealth=typeof bridge.sourceHealth==='function'?JSON.parse(bridge.sourceHealth()||'[]'):[];
+      if(Array.isArray(rawHealth)) healthRows=rawHealth.filter(s=>s&&(s.permanent||s.disableCount>0||s.failStreak>0));
+    }catch(ignored){healthRows=[];}
+    if(healthRows.length){
+      const health=append(el('section','sync-health'),el('h2',null,'片源健康'));
+      for(const s of healthRows.slice(0,8)){
+        const state=s.permanent?'长期停用':(s.disabledUntil>Date.now()?'暂停中':'失败 '+s.failStreak+' 次');
+        health.appendChild(el('p','sync-note',(s.siteId||'片源')+'　·　'+state+(s.disableCount?'　·　降级 '+s.disableCount+' 级':'')));
+      }
+      panel.appendChild(health);
+    }
     const meta=doc.discovery.metadata;
     const quality=({available:'已校验',partial:'部分有效',invalid:'已拒绝',missing:'未提供'})[meta.state];
     const agreement=({none:'无补充字段',classification:'分类主表',meta:'兼容表'})[meta.contract];

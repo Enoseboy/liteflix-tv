@@ -46,7 +46,7 @@ def inspect(root,bt):
     check(a.get(ns+"allowBackup")=="false" and a.get(ns+"usesCleartextTraffic")=="false","backup and cleartext")
     check({x.get(ns+"name"):x.get(ns+"exported") for x in a.findall("activity")}==
           {app_namespace+".MainActivity":"true",app_namespace+".PlayerActivity":"false",
-           app_namespace+".OfficialPageActivity":"false",
+           app_namespace+".OfficialPageActivity":"false",app_namespace+".NetworkPlayerActivity":"false",
            app_namespace+".SintelDiagnosticActivity":"false",
            app_namespace+".TvQaLauncherActivity":"true"},"activity boundaries")
     sintel=[x for x in a.findall("activity")

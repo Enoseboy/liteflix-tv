@@ -10,6 +10,8 @@ import androidx.media3.datasource.TransferListener;
 
 import java.io.IOException;
 
+import app.liteflix.tv.data.MediaUrlPolicy;
+
 /** HTTPS-only media DataSource factory for resolved runtime routes. */
 @UnstableApi
 public final class HttpsMediaDataSource implements DataSource {
@@ -32,25 +34,7 @@ public final class HttpsMediaDataSource implements DataSource {
     }
 
     private static void requireAllowed(Uri uri) throws IOException {
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) throw new IOException("blocked");
-        String host = uri.getHost();
-        if (host == null || uri.getUserInfo() != null) throw new IOException("blocked");
-        String lower = host.toLowerCase();
-        if (lower.equals("localhost") || lower.endsWith(".local") || lower.equals("::1")
-                || lower.startsWith("127.") || lower.startsWith("10.") || lower.startsWith("169.254.")
-                || lower.startsWith("0.") || lower.startsWith("[::1]")) throw new IOException("blocked");
-        if (lower.startsWith("192.168.") || isPrivate172(lower)) throw new IOException("blocked");
-    }
-
-    private static boolean isPrivate172(String host) {
-        if (!host.startsWith("172.")) return false;
-        int dot = host.indexOf('.', 4);
-        if (dot < 0) return false;
-        int second = host.indexOf('.', dot + 1);
-        try {
-            int value = Integer.parseInt(second < 0 ? host.substring(4) : host.substring(4, second));
-            return value >= 16 && value <= 31;
-        } catch (NumberFormatException ignored) { return false; }
+        if (uri == null || !MediaUrlPolicy.allowed(uri.toString())) throw new IOException("blocked");
     }
 
     @Override public void addTransferListener(TransferListener transferListener) {

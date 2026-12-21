@@ -22,7 +22,7 @@ window.LiteFlixTV={
  bootstrap:()=>JSON.stringify(doc),library:()=>JSON.stringify(doc.library),
  episodes:()=>'["s1:e1"]',play:()=>true,openOfficialPage:()=>false,
  toggleFavorite:()=>true,forgetHistory:()=>true,
- settings:()=>JSON.stringify(testSettings),cycleDefault:()=>true,
+ settings:()=>JSON.stringify(testSettings),sourceHealth:()=>JSON.stringify([{siteId:'ffzy',failStreak:1,disableCount:0,permanent:false,disabledUntil:0}]),cycleDefault:()=>true,
  checkUpdate:()=>true,clearCatalogCache:()=>true,refresh:()=>true
 };})();
 """
@@ -77,6 +77,7 @@ with sync_playwright() as p:
         assert state(page)["screen"] == "mine", state(page)
         press(page, "ArrowRight", "ArrowRight", "Enter")
         assert state(page)["screen"] == "settings", state(page)
+        assert "ffzy" in page.locator(".sync-health").text_content()
         press(page, "ArrowLeft")
         assert state(page)["area"] == "nav", state(page)
         press(page, "Escape")
