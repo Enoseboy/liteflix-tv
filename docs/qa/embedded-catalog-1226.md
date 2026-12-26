@@ -21,3 +21,6 @@ Base: ab382d8 (feat/tv-real-playback). Never merged or released. Existing upstre
 - Browser scripts use the real local UI assets and mock bridge; 720p/1080p desktop Chrome, not TV. Existing focus and playback bridge regression checks pass. Evidence filter / wish list test checks actual key handlers in the browser. 
 - Not installed on TV; no online playback, audio, source failure, device or family network claims. APK package app.liteflix.tv.debug only; not official signed release. Main unchanged. Device acceptance gate stays open.
 
+
+## Follow-up: cached document replacement
+Windows File.renameTo did not replace existing cache records. Separate desktop-only atomic move implementation preserves old data if atomic move fails; no delete-first fallback. Android/Linux rename path unchanged. W256 JDK full data suite 76/76 passed, including three embedded catalog/evidence contract tests. Chrome 1280/1920 embedded wishlist, evidence quality filter and exact-ID debug request test passed, no HTTP or JS errors.

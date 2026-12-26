@@ -154,10 +154,26 @@ final class CatalogStore {
                 stream.getFD().sync();
             }
             // Android app-private storage: same-directory rename(2), never delete the old file first.
-            replaced = temp.renameTo(path(doc));
+            // Android/Linux rename(2) replaces atomically. Desktop Windows File.renameTo
+            // does not reliably replace an existing file. Keep the Android API23 code path
+            // and isolate java.nio in a desktop-only nested class (unloaded on Android).
+            if (System.getProperty("os.name","").startsWith("Windows")) {
+                WindowsAtomicReplace.move(temp,path(doc));
+                replaced=true;
+            } else replaced = temp.renameTo(path(doc));
             if (!replaced) throw new IOException("rename");
         } finally {
             if (!replaced && temp.isFile()) temp.delete(); // A leftover pending file is ignored at open.
+        }
+    }
+
+    private static final class WindowsAtomicReplace {
+        static void move(File source,File target) throws IOException {
+            // No delete-first fallback. If atomic move is unavailable, fail and preserve
+            // the previous record rather than risking a torn update.
+            java.nio.file.Files.move(source.toPath(),target.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
