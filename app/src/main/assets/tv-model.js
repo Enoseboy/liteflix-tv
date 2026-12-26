@@ -214,6 +214,24 @@
       return score(a)-score(b);
     });
   }
+  // Use actual completed history and the native catalogue episode sequence only.
+  // This is a suggestion, not a verified playback route or a synthetic watch record.
+  function nextUp(history,map,episodesFor){
+    const seen=new Set(), out=[];
+    for(const h of arr(history)){
+      if(!h||seen.has(h.itemId))continue;
+      seen.add(h.itemId);
+      const media=map.get(h.itemId);
+      if(!h.completed||!media||media.type!=='series'||media.test||
+          history.some(x=>x.itemId===h.itemId&&!x.completed))continue;
+      const episodes=unique(arr(episodesFor(h.itemId)).filter(x=>/^s[1-9]\d*:e[1-9]\d*$/.test(x)));
+      const at=episodes.indexOf(h.episodeId); if(at<0)continue;
+      const target=episodes.slice(at+1).find(ep=>!history.some(x=>x.itemId===h.itemId&&x.episodeId===ep&&x.completed));
+      if(target)out.push({media,nextEpisode:target});
+      if(out.length>=12)break;
+    }
+    return out;
+  }
   function nextIndex(index,delta,count){
     return count>0?((index+delta)%count+count)%count:0;
   }
@@ -222,5 +240,5 @@
     const index=Math.max(0,Math.min(total-1,offset|0));
     return {total,index,items:list.slice(index*max,(index+1)*max)};
   }
-  return {imageSpec,parseData,parseLibrary,describe,livePlayable,routeCount,scopeItems,search,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
+  return {imageSpec,parseData,parseLibrary,describe,livePlayable,routeCount,scopeItems,search,nextUp,nextIndex,pages,parse,valid,unique,timeline,calendarDate};
 });

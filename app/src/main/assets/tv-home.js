@@ -232,9 +232,9 @@
     return svg;
   }
   function smallCard(item,group) {
-    const d=item.entry ? item.media : item;
+    const d=item.media||item;
     const progress=item.entry||null;
-    const series=progress&&progress.episodeId ? epTitle(progress.episodeId) : '';
+    const series=item.nextEpisode?'下一集 · '+epTitle(item.nextEpisode):progress&&progress.episodeId ? epTitle(progress.episodeId) : '';
     const watched=progress ? (progress.completed?'已看完':'已看 '+fmt(progress.positionSeconds)+' / '+fmt(progress.durationSeconds)) : '';
     const b=el('button','card');
     b.type='button';
@@ -256,7 +256,7 @@
     append(b,a,append(el('span','card-info'),el('b',null,d.title),
       el('small',null,M.unique([badgeType(d),series,watched || (d.rating?d.rating+' 分':d.country||d.genre)].filter(Boolean)).join(' · '))));
     markFocusable(b,group,progress ? progress.focusKey : group+'|'+d.id);
-    b.addEventListener('click',()=>openDetail(d,progress,group==='history'));
+    b.addEventListener('click',()=>openDetail(d,progress,group==='history',item.nextEpisode));
     return b;
   }
   function row(id,title,list){
@@ -879,6 +879,8 @@
       const rows=[];
       const saved=withProgress(library.listContinue());
       if(saved.length)rows.push(['continue','继续观看',saved.slice(0,16)]);
+      const next=M.nextUp(lib.history,byKey,id=>M.parse(bridge.episodes(id))||[]);
+      if(next.length)rows.push(['next','下一集 · 待查线路',next]);
       for(const rail of doc.rails){
         if(rows.length>=3)break;
         rows.push([rail.id,rail.title,rail.items]);
@@ -970,7 +972,7 @@
     'action-adventure':'动作冒险',kids:'儿童题材',news:'新闻',reality:'真人秀','sci-fi-fantasy':'科幻奇幻',
     soap:'肥皂剧',talk:'访谈','war-politics':'战争政治'
   };
-  function openDetail(d, progress=null, fromHistory=false){
+  function openDetail(d, progress=null, fromHistory=false,nextEpisode=''){
     rememberScroll();
     const active=document.activeElement, rail=active&&active.closest('[data-rail]');
     savedFocus={key:active&&active.dataset.focusKey,scroll:view.scrollTop,x:rail?rail.scrollLeft:0,rail:rail&&rail.dataset.rail};
@@ -981,7 +983,7 @@
     const liveDirect=M.livePlayable(d);
     const episodes=(M.parse(bridge.episodes(itemId))||[]).filter(x=>/^s[1-9]\d*:e[1-9]\d*$/.test(x));
     const previous=progress||lib.history.find(x=>x.itemId===itemId&&!x.completed);
-    const preferred=previous&&episodes.includes(previous.episodeId)?previous.episodeId:episodes[0];
+    const preferred=episodes.includes(nextEpisode)?nextEpisode:previous&&episodes.includes(previous.episodeId)?previous.episodeId:episodes[0];
     const routesBox=el('div','actions detail-routes');routesBox.hidden=true;
     const state=routes.describe(d);
     const summary=el('p','route-summary',d.summary||state.note);

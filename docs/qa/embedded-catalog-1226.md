@@ -24,3 +24,6 @@ Base: ab382d8 (feat/tv-real-playback). Never merged or released. Existing upstre
 
 ## Follow-up: cached document replacement
 Windows File.renameTo did not replace existing cache records. Separate desktop-only atomic move implementation preserves old data if atomic move fails; no delete-first fallback. Android/Linux rename path unchanged. W256 JDK full data suite 76/76 passed, including three embedded catalog/evidence contract tests. Chrome 1280/1920 embedded wishlist, evidence quality filter and exact-ID debug request test passed, no HTTP or JS errors.
+
+## Next-up refinement
+Home now shows next episode suggestions only for a series with an actual completed history entry and a subsequent episode ID from native metadata. In-progress titles stay in Continue Watching. No synthetic progress, no inferred episodes/auto-play, and no claim of a usable route. Actual Chrome 720p/1080p: next-up row selects the correct second episode in detail; watch queue, quality filter and explicit ID-based debug request continue passing. Node suite 41/41.
