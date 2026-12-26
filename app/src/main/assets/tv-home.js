@@ -1034,6 +1034,8 @@
       notice.textContent='已交给原生播放器，画面持续推进后才记录进度。';
     }
     function startResolve(episode){
+      // A route token belongs to one resolution, never keep older choices while resolving.
+      routesBox.hidden=true;routesBox.replaceChildren();
       const chosen=episode||(d.type==='movies'?'s1:e1':'');
       if(!chosen){notice.textContent='暂无可查找线路的集数。';return;}
       const requestId='pb'+(++playbackSeq);
