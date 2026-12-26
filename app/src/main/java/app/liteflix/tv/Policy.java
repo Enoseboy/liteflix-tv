@@ -20,6 +20,8 @@ final class Policy {
             case "tv-home.js":
             case "tv-nav.js":
             case "tv-model.js":
+            case "art/nasa-earth-concert.jpg":
+            case "art/nasa-south-pole.jpg":
                 return leaf;
             default: return null;
         }

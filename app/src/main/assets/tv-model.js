@@ -176,9 +176,16 @@
       defaultState:details.defaultState,lib:parseLibrary(model.library),ready:model.schema===1,
       localAction,embeddedEvidence:arr(model.embeddedEvidence).filter(x=>x&&typeof x.title==='string'&&
         Number.isInteger(x.services)&&[1,2,3,4].includes(x.services)&&x.deviceAccepted===false&&x.silent===true&&
-        Number.isInteger(x.height)&&x.height>0&&Number.isInteger(x.width)&&x.width>0).slice(0,64).map(x=>({id:valid(x.id)?x.id:'',title:x.title.slice(0,256),width:x.width,height:x.height,services:x.services,deviceAccepted:false,silent:true})),
+        Number.isInteger(x.height)&&x.height>0&&Number.isInteger(x.width)&&x.width>0).slice(0,64).map(x=>({id:valid(x.id)?x.id:'',title:x.title.slice(0,256),width:x.width,height:x.height,services:x.services,deviceAccepted:false,silent:true,artwork:verifiedEvidenceArt(x.id,x.artwork)})),
       counts:model.catalogStatus||{},revision:txt(model.revision),version:txt(model.version),
       refreshing:model.refreshing===true,pinyin:model.pinyin===true};
+  }
+  function verifiedEvidenceArt(id,a){
+    const file=({ 'nasa-svs-14319-concert':'art/nasa-earth-concert.jpg',
+      'nasa-svs-4893-shadow':'art/nasa-south-pole.jpg' })[id];
+    const dims=id==='nasa-svs-14319-concert'?[3840,2160]:[1920,1080];
+    return a&&file&&a.file===file&&a.width===dims[0]&&a.height===dims[1]&&typeof a.credit==='string'?
+      {file,width:a.width,height:a.height,credit:a.credit.slice(0,256)}:null;
   }
   function routeCount(d,episode){
     if(!d||!(d.sample&&d.test||d.publisher===true)||!/^s[1-9][0-9]*:e[1-9][0-9]*$/.test(episode))return 0;

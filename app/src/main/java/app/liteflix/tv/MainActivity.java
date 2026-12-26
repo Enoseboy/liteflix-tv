@@ -154,8 +154,8 @@ public final class MainActivity extends Activity {
             if (leaf != null) {
                 try {
                     String type=leaf.endsWith(".css")?"text/css":
-                            leaf.endsWith(".js")?"application/javascript":"text/html";
-                    return new WebResourceResponse(type,"UTF-8",200,"OK",
+                            leaf.endsWith(".js")?"application/javascript":leaf.endsWith(".jpg")?"image/jpeg":"text/html";
+                    return new WebResourceResponse(type,leaf.endsWith(".jpg")?null:"UTF-8",200,"OK",
                             Collections.singletonMap("X-Content-Type-Options","nosniff"),getAssets().open(leaf));
                 } catch (IOException e) { /* reject, never fall through to network */ }
             }

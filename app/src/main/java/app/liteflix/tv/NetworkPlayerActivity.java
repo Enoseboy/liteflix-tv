@@ -51,12 +51,13 @@ public final class NetworkPlayerActivity extends Activity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final RemoteControls remote = new RemoteControls();
+    private final IntroPrompt introPrompt=new IntroPrompt();
     private final TextView[] controls = new TextView[8];
     private PlaybackDefaults defaults;
     private Library library;
     private ExoPlayer player;
     private PlayerView surface;
-    private TextView notice, info, clock, options;
+    private TextView notice, info, clock, options, intro;
     private ProgressBar progress;
     private LinearLayout bar;
     private PlaybackEvidence proof;
@@ -191,6 +192,11 @@ public final class NetworkPlayerActivity extends Activity {
         options.setBackground(rounded(0xcc1c1c1e, 22));
         options.setPadding(px(46), px(27), px(46), px(27));
         root.addView(options, edge(Gravity.CENTER));
+        intro=label(28);
+        intro.setText("确定 · 跳过片头　 / 　返回 · 关闭");
+        intro.setBackground(rounded(0xff0a84ff,24));
+        intro.setVisibility(View.GONE);
+        root.addView(intro,edge(Gravity.TOP|Gravity.END));
         setContentView(root);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN |
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
@@ -294,6 +300,19 @@ public final class NetworkPlayerActivity extends Activity {
         }
     }
 
+    private IntroPrompt.Cue loadIntroCue(PlaybackRoute next) {
+        // This asset is maintained with title-specific publisher evidence; never remote arbitrary cue data.
+        try(java.io.InputStream in=getAssets().open("embedded/intro-cues.json");
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+            byte[] buf=new byte[4096];int n;
+            while((n=in.read(buf))!=-1){if(out.size()+n>128*1024)return null;out.write(buf,0,n);}
+            return IntroPrompt.resolve(out.toByteArray(),next);
+        }catch(java.io.IOException invalid){return null;}
+    }
+    private boolean canIntroPrompt() {
+        return foreground && !live && !failed && !completed && !paused && player!=null &&
+                player.isPlaying() && remote.layer==Layer.HIDDEN && !liveMenu;
+    }
     private void applySubtitles(ExoPlayer active) {
         if (active == null) return;
         active.setTrackSelectionParameters(active.getTrackSelectionParameters().buildUpon()
@@ -307,6 +326,7 @@ public final class NetworkPlayerActivity extends Activity {
         dispose();
         final long token = generation;
         route = next;
+        introPrompt.bind(token,live?null:loadIntroCue(next));
         routeIndex = line;
         liveFocus = line;
         attempts++;
@@ -585,6 +605,24 @@ public final class NetworkPlayerActivity extends Activity {
         long now = SystemClock.elapsedRealtime();
         if ((key == 21 || key == 22 || key == 89 || key == 90) && event.getRepeatCount() > 0 && now - lastSeekAt < 180) return true;
         lastSeekAt = now;
+        if (intro!=null && intro.getVisibility()==View.VISIBLE && event.getRepeatCount()==0) {
+            if (key==KeyEvent.KEYCODE_BACK || key==KeyEvent.KEYCODE_ESCAPE) {
+                if(introPrompt.dismiss(0)){paint();return true;}
+            }
+            if (key==KeyEvent.KEYCODE_DPAD_CENTER || key==KeyEvent.KEYCODE_ENTER || key==KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                long target=introPrompt.select(generation,player==null?0:player.getDuration(),
+                    player==null?0:player.getCurrentPosition(),now,canIntroPrompt(),0);
+                if(target!=IntroPrompt.NONE){
+                    if(proof!=null)proof.userSeek(target);
+                    player.seekTo(target);
+                    if(watch!=null)watch.seek(now);
+                    hint("已跳过已核实片头",1200);
+                    paint();return true;
+                }
+                // Expired or stale offer cannot become a seek.
+                paint();return true;
+            }
+        }
         remote.validate(generation, episodeIds.size(), routes.length, now);
         Action a = remote.input(key, event.getRepeatCount(), now);
         switch (a) {
@@ -717,6 +755,11 @@ public final class NetworkPlayerActivity extends Activity {
                     msg.append(routes[i].siteName).append(" · ").append(routes[i].line);
             }
             options.setText(msg);
+        }
+        if(intro!=null){
+            boolean shown=introPrompt.update(generation,player==null?0:player.getDuration(),
+                player==null?0:player.getCurrentPosition(),now,canIntroPrompt());
+            intro.setVisibility(shown?View.VISIBLE:View.GONE);
         }
         if (!panel || overlay) return;
         long pos = player == null ? 0 : Math.max(0, player.getCurrentPosition());

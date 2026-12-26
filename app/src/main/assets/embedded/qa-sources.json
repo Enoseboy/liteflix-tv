@@ -25,7 +25,17 @@
       ],
       "status": "qa_only",
       "verifiedFullDecode": true,
-      "deviceAccepted": false
+      "deviceAccepted": false,
+      "artwork": {
+        "file": "art/nasa-earth-concert.jpg",
+        "width": 3840,
+        "height": 2160,
+        "sha256": "728ee33b52979ce53d5c4b7e4963158e2200b98b234bcbe85d5ffdbb4578fe27",
+        "source": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014319/Cosmic_Cycles_Concert_Earth.jpg",
+        "credit": "NASA Goddard Space Flight Center / NASA SVS; official concert artwork, original National Philharmonic credit retained",
+        "permission": "NASA-SVS-public-domain-unless-noted",
+        "provenance": "https://science.nasa.gov/svs/cosmic-cycles-3-earth-as-art/"
+      }
     },
     {
       "id": "nasa-svs-14320-concert",
@@ -88,7 +98,17 @@
       ],
       "status": "qa_only",
       "verifiedFullDecode": true,
-      "deviceAccepted": false
+      "deviceAccepted": false,
+      "artwork": {
+        "file": "art/nasa-south-pole.jpg",
+        "width": 1920,
+        "height": 1080,
+        "sha256": "03cfeadcc5270d44dd8a94a5c04f25b55c9e8125e5961de484519e81cc5ad8ee",
+        "source": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004800/a004893/ShadowsMoonSouthPole_Thumbnail1.jpg",
+        "credit": "NASA SVS / Ernie Wright (USRA), LRO/LOLA and LROC WAC",
+        "permission": "NASA-SVS-public-domain-unless-noted",
+        "provenance": "https://science.nasa.gov/svs/shadows-near-the-moons-south-pole-3/"
+      }
     }
   ]
 }

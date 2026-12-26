@@ -50,6 +50,7 @@ public final class EmbeddedCatalogTest {
         assertEquals("qa:nasa-svs-14319-concert",earth.get(0).itemId);
         assertFalse(earth.get(0).toString().contains("https://"));
         assertEquals("MP4",EmbeddedEvidence.debugRoutes(true,bytes,"nasa-svs-4893-shadow").get(0).format);
+        assertEquals("WEBM",EmbeddedEvidence.debugRoutes(true,bytes,"nasa-svs-14320-concert").get(0).format);
         JSONObject tampered=new JSONObject(new String(bytes,java.nio.charset.StandardCharsets.UTF_8));
         tampered.getJSONArray("entries").getJSONObject(0).getJSONArray("routes").getJSONObject(0)
             .put("url","https://assets.science.nasa.gov/unreviewed.webm");
@@ -60,6 +61,9 @@ public final class EmbeddedCatalogTest {
         JSONArray summary=EmbeddedEvidence.summaries(evidence);
         assertEquals(4,summary.length());
         assertEquals(2,summary.getJSONObject(0).getInt("services"));
+        assertEquals("art/nasa-earth-concert.jpg",summary.getJSONObject(0).getJSONObject("artwork").getString("file"));
+        assertFalse(summary.getJSONObject(1).has("artwork"));
+        assertEquals("art/nasa-south-pole.jpg",summary.getJSONObject(3).getJSONObject("artwork").getString("file"));
         assertFalse(summary.toString().contains("https:"));
         assertFalse(summary.toString().contains("boundRoutes"));
         for(int i=0;i<summary.length();i++){

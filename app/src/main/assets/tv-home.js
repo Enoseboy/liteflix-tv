@@ -789,12 +789,31 @@
       dualEvidenceOnly=!dualEvidenceOnly;settingsChanged();
     });
     evidence.appendChild(qualityToggle);
+    const evidenceGrid=el('div','evidence-grid');
+    evidence.appendChild(evidenceGrid);
     for(const x of doc.embeddedEvidence.filter(x=>!dualEvidenceOnly||(x.height>=1080&&x.services>=2))){
-      evidence.appendChild(el('p','sync-note',x.title+'　·　'+x.width+'×'+x.height+
+      const card=el('article','evidence-card');
+      const frame=append(el('div','evidence-image'),el('span','evidence-placeholder','NASA SVS / '+x.title));
+      if(x.artwork){
+        const img=el('img');img.alt='NASA 官方静态图：'+x.title;
+        img.addEventListener('load',()=>{
+          // Check decoded dimensions, cap CSS to native pixels at the actual DPR. No blur-by-upscale.
+          if(img.naturalWidth!==x.artwork.width||img.naturalHeight!==x.artwork.height){img.remove();return;}
+          img.style.maxWidth=Math.floor(img.naturalWidth/(window.devicePixelRatio||1))+'px';
+          img.style.maxHeight=Math.floor(img.naturalHeight/(window.devicePixelRatio||1))+'px';
+          frame.dataset.artMode='verified-hd';
+        });
+        img.addEventListener('error',()=>{img.remove();});
+        img.src=x.artwork.file;frame.appendChild(img);
+      }
+      card.appendChild(frame);card.appendChild(el('h3',null,x.title));
+      if(x.artwork)card.appendChild(el('small','evidence-credit',x.artwork.credit));
+      evidenceGrid.appendChild(card);
+      card.appendChild(el('p','sync-note',x.title+'　·　'+x.width+'×'+x.height+
         ' · '+x.services+' 个实测服务 · 无声 · 真机未验'));
       if(doc.version.endsWith('-debug')&&typeof bridge.playEvidenceDebug==='function'&&
-          ['nasa-svs-14319-concert','nasa-svs-4893-shadow'].includes(x.id)){
-        evidence.appendChild(field('evidence','qa-'+x.id,'开发测试 · '+x.title,()=>{
+          ['nasa-svs-14319-concert','nasa-svs-4893-shadow','nasa-svs-14320-concert'].includes(x.id)){
+        card.appendChild(field('evidence','qa-'+x.id,'开发测试 · '+x.title,()=>{
           if(!bridge.playEvidenceDebug(x.id))return;
         }));
       }
