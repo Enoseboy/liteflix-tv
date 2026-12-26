@@ -27,7 +27,7 @@ public final class PlaybackRoute {
                 || siteName == null || siteName.trim().isEmpty() || siteName.length() > 96
                 || title == null || title.length() > 256
                 || line == null || line.length() > 96 || label == null || label.length() > 128
-                || !("HLS".equals(format) || "MP4".equals(format) || "FLV".equals(format))
+                || !("HLS".equals(format) || "MP4".equals(format) || "FLV".equals(format) || "WEBM".equals(format))
                 || durationMs < 0 || durationMs > 24L * 3600_000L || !validMediaUrl(url)) {
             throw new IllegalArgumentException("Invalid playback route");
         }

@@ -418,6 +418,7 @@ public final class NetworkPlayerActivity extends Activity {
             if ("HLS".equals(route.format)) item.setMimeType(MimeTypes.APPLICATION_M3U8);
             else if ("MP4".equals(route.format)) item.setMimeType(MimeTypes.VIDEO_MP4);
             else if ("FLV".equals(route.format)) item.setMimeType(MimeTypes.VIDEO_FLV);
+            else if ("WEBM".equals(route.format)) item.setMimeType(MimeTypes.VIDEO_WEBM);
             active.setMediaItem(item.build(), saved);
             active.setPlaybackSpeed(PlaybackDefaults.rate(speed));
             applySubtitles(active);

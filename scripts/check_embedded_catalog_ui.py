@@ -1,0 +1,43 @@
+"""Chromium test of actual APK UI assets; synthetic bridge; no device or media network."""
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+root=Path(__file__).resolve().parents[1]
+doc={"schema":1,"version":"1.0.0-debug","items":[{"id":"movie:1","title":"Example","type":"movies"}],"featured":["movie:1"],"rails":[{"id":"r","title":"Example row","ids":["movie:1"]}],"catalogStatus":{"catalog":{"bundled":True,"count":1}},"embeddedEvidence":[{"id":"nasa-svs-14319-concert","title":"Evidence A","services":2,"width":1920,"height":1080,"deviceAccepted":False,"silent":True},{"title":"Evidence B","services":1,"width":1920,"height":1080,"deviceAccepted":False,"silent":True}],"library":{"wishes":[],"favorites":[],"history":[]}}
+bridge="""(()=>{let model=MODEL;window.debugCalls=[];window.LiteFlixTV={playEvidenceDebug:id=>{window.debugCalls.push(id);return true},bootstrap:()=>JSON.stringify(model),library:()=>JSON.stringify(model.library),episodes:()=>'["s1:e1"]',toggleWish:id=>{let a=model.library.wishes;model.library.wishes=a.includes(id)?a.filter(x=>x!==id):[...a,id];return true},toggleFavorite:()=>true,settings:()=>'{}',sourceHealth:()=>'[]',refresh:()=>true};})();""".replace("MODEL",json.dumps(doc))
+def k(p,*ks):
+ for x in ks:p.keyboard.press(x)
+def d(p):return p.evaluate("window.LiteFlixTVHome.diagnostics()")
+with sync_playwright() as pw:
+ b=pw.chromium.launch(channel="chrome",headless=True)
+ for w,h in [(1280,720),(1920,1080)]:
+  p=b.new_page(viewport={"width":w,"height":h})
+  errors=[];requests=[]
+  p.on("pageerror",lambda e:errors.append(str(e)))
+  p.route("http**://**/*",lambda r:(requests.append(r.request.url),r.abort())[-1])
+  p.add_init_script(bridge);p.goto((root/"app/src/main/assets/index.html").as_uri())
+  p.locator(".hero").wait_for()
+  k(p,"Enter")
+  assert p.locator("#detail-wish").count()==1
+  k(p,"ArrowRight","ArrowRight","Enter")
+  assert p.locator("#detail-wish").get_attribute("aria-pressed")=="true",d(p)
+  k(p,"Escape")
+  assert not p.locator("#detail").is_visible()
+  p.locator('[data-screen="mine"]').click()
+  p.locator('[data-focus-key="mine|wishes"]').focus();k(p,"Enter")
+  assert d(p)["screen"]=="wishes"
+  assert p.locator('[data-focus-key="wishes|movie:1"]').count()==1
+  k(p,"Escape")
+  p.locator('[data-focus-key="mine|settings"]').focus();k(p,"Enter")
+  assert d(p)["screen"]=="settings"
+  assert "Evidence A" in p.locator(".sync-evidence").inner_text() and "Evidence B" in p.locator(".sync-evidence").inner_text()
+  p.locator('[data-focus-key="settings|quality"]').focus();k(p,"Enter")
+  assert "Evidence A" in p.locator(".sync-evidence").inner_text() and "Evidence B" not in p.locator(".sync-evidence").inner_text()
+  p.locator('[data-focus-key="settings|qa-nasa-svs-14319-concert"]').focus();k(p,"Enter")
+  assert p.evaluate("window.debugCalls")==["nasa-svs-14319-concert"]
+  assert not errors and not requests,(errors,requests)
+  print(w,"wish/quality focus pass; zero HTTP and JS errors")
+  p.close()
+ b.close()
+
+

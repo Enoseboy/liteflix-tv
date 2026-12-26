@@ -23,22 +23,24 @@ final class Library {
     }
     JSONObject snapshot() throws JSONException {
         synchronized (LOCK) {
-            return new JSONObject().put("favorites",read("favorites")).put("history",read("history"));
+            return new JSONObject().put("favorites",read("favorites")).put("history",read("history")).put("wishes",read("wishes"));
         }
     }
-    boolean toggle(String id) {
+    boolean toggle(String id) { return toggleList(id,"favorites"); }
+    boolean toggleWish(String id) { return toggleList(id,"wishes"); }
+    private boolean toggleList(String id,String key) {
         if (!Policy.id(id)) return false;
         synchronized (LOCK) {
-            JSONArray copy=read("favorites");
+            JSONArray copy=read(key);
             for (int i=0;i<copy.length();i++) {
                 if (id.equals(copy.optString(i))) {
                     copy.remove(i);
-                    write("favorites",copy);
+                    write(key,copy);
                     return true;
                 }
             }
             if (copy.length()>=MAX_FAVORITES) return false;
-            write("favorites",copy.put(id));
+            write(key,copy.put(id));
             return true;
         }
     }
@@ -99,7 +101,7 @@ final class Library {
     }
 
     boolean confirm(PlaybackRoute route, PlaybackEvidence proof) {
-        if (route == null || proof == null || !proof.matches(route)) return false;
+        if (route == null || route.itemId.startsWith("qa:") || proof == null || !proof.matches(route)) return false;
         long ms = proof.checkpoint();
         long duration = proof.durationMs() > 0 ? proof.durationMs() : route.durationMs;
         if (ms <= 0 || duration <= 0 || ms > duration) return false;

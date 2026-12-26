@@ -44,6 +44,7 @@ public final class CatalogRepository {
     }
 
     interface Fetcher { byte[] read(Document doc) throws IOException; }
+    public interface SeedReader { byte[] read(String name) throws IOException; }
     interface Clock { long millis(); }
     private final CatalogStore store;
     private final Fetcher fetcher;
@@ -56,7 +57,11 @@ public final class CatalogRepository {
         return new CatalogRepository(dataDir, CatalogStore::download, System::currentTimeMillis);
     }
 
-    CatalogRepository(File dataDir, Fetcher fetcher, Clock clock) {
+    public static CatalogRepository open(File dataDir, SeedReader seed) {
+        return new CatalogRepository(dataDir, CatalogStore::download, System::currentTimeMillis, seed);
+    }
+    CatalogRepository(File dataDir, Fetcher fetcher, Clock clock) { this(dataDir, fetcher, clock, null); }
+    CatalogRepository(File dataDir, Fetcher fetcher, Clock clock, SeedReader seed) {
         if (dataDir == null || fetcher == null || clock == null) throw new IllegalArgumentException();
         this.store = new CatalogStore(dataDir);
         this.fetcher = fetcher;
@@ -71,6 +76,15 @@ public final class CatalogRepository {
                         CatalogStore.hash(saved.bytes), "");
             } catch (IOException | JSONException | IllegalArgumentException | SecurityException e) {
                 slot = Slot.empty("cache_read");
+            }
+            // Boot from immutable bundled metadata, not from a network ping or unverified site grant.
+            if (seed != null && d == Document.CATALOG) {
+                try {
+                    byte[] bytes=seed.read("catalog.json");
+                    CatalogData packed=CatalogData.parse(d,bytes,true);
+                    if (slot.data==null || slot.data.isOlderThan(packed))
+                        slot=new Slot(packed,0,CatalogStore.hash(bytes),"bundled");
+                } catch (IOException | JSONException | IllegalArgumentException | SecurityException ignored) {}
             }
             initial[d.ordinal()] = slot;
         }
@@ -208,6 +222,7 @@ public final class CatalogRepository {
                 Slot s = view[doc.ordinal()];
                 CatalogData d = s.data;
                 JSONObject status = new JSONObject()
+                        .put("bundled",s.saved==0 && d!=null)
                         .put("version", d == null ? "" : d.version)
                         .put("checked", d == null ? "" : d.checked)
                         .put("lastSuccessMs", s.saved)

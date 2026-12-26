@@ -15,6 +15,7 @@ import java.util.Locale;
 /** Publish the compact projection after validation, never during network or disk I/O. */
 final class Directory {
     private final File root;
+    private final Context context;
     private volatile CatalogRepository source; // worker-thread confined, lock-free snapshot reads
     private volatile Published current;
     private static final class Published {
@@ -24,6 +25,7 @@ final class Directory {
     }
 
     Directory(Context context) {
+        this.context=context.getApplicationContext();
         root = new File(context.getFilesDir(),"catalog-v1");
         publish(null);
     }
@@ -55,9 +57,22 @@ final class Directory {
         CatalogRepository current=source;
         if(current!=null)return current;
         synchronized(this){
-            if(source==null)source=CatalogRepository.open(root);
+            if(source==null)source=CatalogRepository.open(root,name -> readEmbedded(name));
             return source;
         }
+    }
+    private byte[] readEmbedded(String name) throws java.io.IOException {
+        try(java.io.InputStream in=context.getAssets().open("embedded/"+name);
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
+            byte[] buf=new byte[8192]; int n;
+            while((n=in.read(buf))!=-1){if(out.size()+n>4*1024*1024)throw new java.io.IOException("embedded size");out.write(buf,0,n);}
+            return out.toByteArray();
+        }
+    }
+    List<PlaybackRoute> evidenceDebugRoutes(String id) {
+        if(!BuildConfig.DEBUG)return Collections.emptyList();
+        try{return app.liteflix.tv.data.EmbeddedEvidence.debugRoutes(true,readEmbedded("qa-sources.json"),id);}
+        catch(java.io.IOException | JSONException | IllegalArgumentException invalid){return Collections.emptyList();}
     }
     CatalogRepository.Snapshot playbackSnapshot() {
         return cache().snapshot();
@@ -91,6 +106,9 @@ final class Directory {
                 Han.addIndex(doc);
             BundledSamples.augment(doc);
             RouteInventory.addCounts(doc);
+            // QA routes remain native-only data; JS gets summaries, not URLs or a playable capability.
+            if(state!=null) try {doc.put("embeddedEvidence",app.liteflix.tv.data.EmbeddedEvidence.summaries(readEmbedded("qa-sources.json")));}
+            catch(java.io.IOException | JSONException invalid){doc.put("embeddedEvidence",new JSONArray());}
             current=new Published(state,doc.toString());
         } catch (JSONException invalid) {
             if (current==null) current=new Published(null,"{\"schema\":1,\"items\":[]}");

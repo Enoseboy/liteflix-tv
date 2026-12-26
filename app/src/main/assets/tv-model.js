@@ -29,7 +29,7 @@
       history.push({itemId:h.itemId,episodeId:h.episodeId,positionSeconds:h.positionMs/1000,
         durationSeconds:h.durationMs/1000,completed:h.completed===true,focusKey:'history|'+token});
     }
-    return {favorites,history};
+    return {favorites,history,wishes:unique(arr(lib.wishes).filter(valid)).slice(0,500)};
   }
   const sectionCodes=['movies','series','youth','children','animation','englishAnimation','documentary','englishDocumentary'];
   const sectionState=['ready','empty','unclassified','loading','error'];
@@ -174,7 +174,9 @@
       {id:action.id,episode:action.episode,label:txt(action.label).slice(0,24),note:txt(action.note).slice(0,80)}:null;
     return {data,map,rails,featured,sections:details.sections,discovery:details.discovery,all:details.all,
       defaultState:details.defaultState,lib:parseLibrary(model.library),ready:model.schema===1,
-      localAction,
+      localAction,embeddedEvidence:arr(model.embeddedEvidence).filter(x=>x&&typeof x.title==='string'&&
+        Number.isInteger(x.services)&&[1,2,3,4].includes(x.services)&&x.deviceAccepted===false&&x.silent===true&&
+        Number.isInteger(x.height)&&x.height>0&&Number.isInteger(x.width)&&x.width>0).slice(0,64).map(x=>({id:valid(x.id)?x.id:'',title:x.title.slice(0,256),width:x.width,height:x.height,services:x.services,deviceAccepted:false,silent:true})),
       counts:model.catalogStatus||{},revision:txt(model.revision),version:txt(model.version),
       refreshing:model.refreshing===true,pinyin:model.pinyin===true};
   }

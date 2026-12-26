@@ -471,6 +471,17 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public boolean toggleFavorite(String id) {
             return resumed && !inactive() && directory.contains(id) && library.toggle(id);
         }
+        @androidx.media3.common.util.UnstableApi
+        @JavascriptInterface public boolean playEvidenceDebug(String id) {
+            if (!BuildConfig.DEBUG || inactive() || !resumed || !Policy.id(id)) return false;
+            List<PlaybackRoute> routes=directory.evidenceDebugRoutes(id);
+            if(routes.isEmpty())return false;
+            PlaybackSessionStore.Session session=PlaybackSessionStore.SHARED.register("qa:"+id,"s1:e1",routes);
+            return startResolvedPlayback(session,0,false);
+        }
+        @JavascriptInterface public boolean toggleWish(String id) {
+            return resumed && !inactive() && directory.contains(id) && library.toggleWish(id);
+        }
         @JavascriptInterface public boolean forgetHistory(String id,String ep) {
             return resumed && !inactive() && library.forget(id,ep);
         }

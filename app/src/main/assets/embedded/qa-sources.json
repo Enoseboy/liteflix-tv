@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "status": "qa_only",
+  "entries": [
+    {
+      "id": "nasa-svs-14319-concert",
+      "title": "Cosmic Cycles 3: Earth as Art",
+      "provenance": "https://science.nasa.gov/svs/cosmic-cycles-3-earth-as-art/",
+      "credit": "NASA Goddard Space Flight Center",
+      "durationMs": 361828,
+      "width": 1920,
+      "height": 1080,
+      "codec": "VP8",
+      "silent": true,
+      "sha256": "a5e56a189c678883c148373b92e66ff8bf52f40d07980c34cc40a6ce62f84fdb",
+      "routes": [
+        {
+          "service": "NASA",
+          "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014319/Cosmic_Cycles-Earth_as_Art_Concert_1080.webm"
+        },
+        {
+          "service": "Wikimedia",
+          "url": "https://upload.wikimedia.org/wikipedia/commons/a/a7/Cosmic_Cycles_3-_Earth_as_Art_%28SVS14319_-_Cosmic_Cycles-Earth_as_Art_Concert_1080%29.webm"
+        }
+      ],
+      "status": "qa_only",
+      "verifiedFullDecode": true,
+      "deviceAccepted": false
+    },
+    {
+      "id": "nasa-svs-14320-concert",
+      "title": "Cosmic Cycles 4: The Moon",
+      "provenance": "https://science.nasa.gov/svs/cosmic-cycles-4-the-moon/",
+      "credit": "NASA Goddard Space Flight Center",
+      "durationMs": 618133,
+      "width": 1920,
+      "height": 1080,
+      "codec": "VP8",
+      "silent": true,
+      "sha256": "1fc305243e68114d03ea117df616dc37c1eb02c53770d7544345c97e6408577f",
+      "routes": [
+        {
+          "service": "NASA",
+          "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014320/MoonCosmicCycles_NoAudioH264.webm"
+        }
+      ],
+      "status": "qa_only",
+      "verifiedFullDecode": true,
+      "deviceAccepted": false
+    },
+    {
+      "id": "nasa-svs-14313-concert",
+      "title": "Cosmic Cycles 1: The Sun",
+      "provenance": "https://science.nasa.gov/svs/cosmic-cycles-1-the-sun/",
+      "credit": "NASA Goddard Space Flight Center; individual shot rights pending review",
+      "durationMs": 639572,
+      "width": 1920,
+      "height": 1080,
+      "codec": "VP8",
+      "silent": true,
+      "sha256": "9999bf54b156bf24526f682ac1060cbcc4c47558d17dad774d2a1947d1c4c377",
+      "routes": [
+        {
+          "service": "NASA",
+          "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a010000/a014300/a014313/Cosmic_Cycles-The_Sun_Concert_50mbps.webm"
+        }
+      ],
+      "status": "qa_only",
+      "verifiedFullDecode": true,
+      "deviceAccepted": false
+    },
+    {
+      "id": "nasa-svs-4893-shadow",
+      "title": "Shadows near the Moon’s South Pole",
+      "provenance": "https://science.nasa.gov/svs/shadows-near-the-moons-south-pole-3/",
+      "credit": "Ernie Wright (USRA), Noah Petro (NASA/GSFC), LRO/LOLA and LROC WAC",
+      "durationMs": 81000,
+      "width": 1920,
+      "height": 1080,
+      "codec": "H.264",
+      "silent": true,
+      "sha256": "5cda077ee599cc943aeaada1f5e7dd0f8d27d4ddc837e0bfa88ee23a732b57d1",
+      "routes": [
+        {
+          "service": "NASA",
+          "url": "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004800/a004893/moon_spzoom_1080p30.mp4"
+        }
+      ],
+      "status": "qa_only",
+      "verifiedFullDecode": true,
+      "deviceAccepted": false
+    }
+  ]
+}

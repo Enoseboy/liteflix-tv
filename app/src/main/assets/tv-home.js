@@ -19,9 +19,9 @@
     ['home','首页','home'],['movies','电影','film'],['series','剧集','series'],
     ['zones','内容专区','zones'],['aggregate','影视聚合','discover'],['mine','我的','user']
   ];
-  const labels = {favorites:'收藏',history:'观看历史',search:'搜索',settings:'设置',samples:'本地样片',all:'全部片库'};
+  const labels = {wishes:'想看 / 缺片',favorites:'收藏',history:'观看历史',search:'搜索',settings:'设置',samples:'本地样片',all:'全部片库'};
   for(const [code,label] of screens)labels[code]=label;
-  const childParent={favorites:'mine',history:'mine',settings:'mine',samples:'mine'};
+  const childParent={wishes:'mine',favorites:'mine',history:'mine',settings:'mine',samples:'mine'};
   const scene={zone:'youth',language:{animation:'all',documentary:'all'},aggregate:'live',
     ranking:'',topics:'',calendar:'soon',months:new Map(),days:new Map()};
   const branchStack=[];
@@ -42,7 +42,7 @@
   const fmt=seconds=>{const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
   let doc,data,byKey,featured,lib,queued=false;
   const pager=new Map(), filters=new Map();
-  let restoring='';
+  let restoring='', dualEvidenceOnly=false;
   const library={
     listFavorites:()=>lib.favorites.map(itemId=>({itemId})),
     listHistory:()=>lib.history,
@@ -709,7 +709,8 @@
     const choices=[
       ['favorites','我的收藏','favorite',lib.favorites.length+' 部'],
       ['history','观看历史','history',lib.history.length+' 条记录'],
-      ['settings','设置','settings','目录、播放与版本']
+      ['settings','设置','settings','目录、播放与版本'],
+      ['wishes','想看 / 缺片','favorite',lib.wishes.length+' 部']
     ];
     if(data.some(x=>x.test))choices.push(['samples','本地样片','play','仅供开发验证']);
     for(const [id,title,ico,caption] of choices){
@@ -753,10 +754,11 @@
         'timeout':'连接超时','empty':'暂无缓存','cache_write':'缓存写入失败','clock':'时间异常'}[x.error]||'同步异常'):
         x.stale?'等待更新':x.lastSuccessMs?'已同步':'暂无缓存';
       const measure=id==='catalog'?'目录资料，不代表可播':'已验证可播 '+(x.verifiedCount||0);
+      const origin=x.bundled?'APK 内置目录 · 未同步':'上次成功同步';
       append(row,el('h2',null,name),el('span','sync-badge',doc.refreshing?'同步中…':state),
         el('b','sync-total',String(total)),el('small','sync-helper',measure),
         el('small','sync-whole','上游检查　'+(x.checked||'暂无')),
-        el('small','sync-whole','本机成功　'+sync),el('small','sync-whole','数据版本　'+(x.version||'暂无')));
+        el('small','sync-whole','本机成功　'+sync),el('small','sync-whole','数据版本　'+(x.version||'暂无')),el('small','sync-whole',origin));
       details.appendChild(row);
     }
     const b=field('settings','refresh',doc.refreshing?'正在同步…':'刷新清单',()=>{
@@ -781,6 +783,23 @@
       error:'部分缓存未清理，请稍后再试。'}[controls.cache]||'仅清理目录文件，不删除收藏、观看记录和偏好。');
     const group=append(el('div','actions'),b,clear);
     append(panel,details,group,el('p','sync-note',cacheNote));
+    const evidence=append(el('section','sync-evidence'),el('h2',null,'APK 内置来源证据 · QA 未准入'),
+      el('p','sync-note','质量门槛：整片解码、1080p、独立双线、家庭网真机验证分开；不以目录和清单在线代替可播。'));
+    const qualityToggle=field('evidence','quality',dualEvidenceOnly?'证据筛选：仅 1080p 双服务':'证据筛选：全部',()=>{
+      dualEvidenceOnly=!dualEvidenceOnly;settingsChanged();
+    });
+    evidence.appendChild(qualityToggle);
+    for(const x of doc.embeddedEvidence.filter(x=>!dualEvidenceOnly||(x.height>=1080&&x.services>=2))){
+      evidence.appendChild(el('p','sync-note',x.title+'　·　'+x.width+'×'+x.height+
+        ' · '+x.services+' 个实测服务 · 无声 · 真机未验'));
+      if(doc.version.endsWith('-debug')&&typeof bridge.playEvidenceDebug==='function'&&
+          ['nasa-svs-14319-concert','nasa-svs-4893-shadow'].includes(x.id)){
+        evidence.appendChild(field('evidence','qa-'+x.id,'开发测试 · '+x.title,()=>{
+          if(!bridge.playEvidenceDebug(x.id))return;
+        }));
+      }
+    }
+    panel.appendChild(evidence);
     let healthRows=[];
     try{
       const rawHealth=typeof bridge.sourceHealth==='function'?JSON.parse(bridge.sourceHealth()||'[]'):[];
@@ -855,6 +874,7 @@
       scoped||screen==='search'?'全局搜索':'搜索',globalSearch,'search'),'toolbar','toolbar|search'));
     view.appendChild(top);
     if(screen==='home'){
+      if((doc.counts.catalog||{}).bundled)view.appendChild(el('p','quiet-note','内置目录 · 不依赖 GitHub 首次加载；资料收录不代表可播。'));
       if(featured.length)view.appendChild(makeHero());
       const rows=[];
       const saved=withProgress(library.listContinue());
@@ -933,6 +953,11 @@
       const items=lib.favorites.map(id=>byKey.get(id)).filter(Boolean);
       view.appendChild(items.length?row('favorites','我的收藏',items):empty(
         lib.favorites.length?'收藏已保留，但当前目录没有对应片目。':'在影片详情选择收藏，这里就能找到。'));
+    }else if(screen==='wishes'){
+      const items=lib.wishes.map(id=>byKey.get(id)).filter(Boolean);
+      view.appendChild(el('p','quiet-note','本机想看清单。缺片表示尚未确认可播放线路，不会自动下载。'));
+      view.appendChild(items.length?row('wishes','待观看与补充',items):empty('在作品详情选择想看，之后在此查看。'));
+      if(lib.wishes.length>items.length)view.appendChild(el('p','quiet-note','有 '+(lib.wishes.length-items.length)+' 项仍保留，但当前目录缺少对应资料。'));
     }else if(screen==='history'){
       const items=withProgress(lib.history);
       view.appendChild(items.length?row('history','观看记录',items):empty('还没有观看记录。'));
@@ -1059,6 +1084,15 @@
       favorite.setAttribute('aria-pressed',String(yes));};
     favorite.id='detail-favorite';paintFavorite();
     collection.appendChild(favorite);
+    if(!d.test&&d.type!=='live'&&typeof bridge.toggleWish==='function'){
+      const wish=button('pill','加入想看',()=>{
+        if(!bridge.toggleWish(itemId)){notice.textContent='想看清单未改动。';return}
+        lib=M.parseLibrary(bridge.library());paintWish();
+        notice.textContent=lib.wishes.includes(itemId)?'已加入想看，不表示已找到播放线路。':'已移除想看。';
+      },'favorite');
+      const paintWish=()=>{const yes=lib.wishes.includes(itemId);wish.querySelector('span').textContent=yes?'移除想看':'加入想看';wish.setAttribute('aria-pressed',String(yes));};
+      paintWish();wish.id='detail-wish';collection.appendChild(wish);
+    }
     if(fromHistory&&progress){
       const remove=button('pill','移除这条历史',()=>{
         library.removeHistory(itemId,progress.episodeId);
@@ -1114,7 +1148,7 @@
     if(!modal)return false;
     modal=null;detail.hidden=true;shell.inert=false;dialog.replaceChildren();
     const saved=savedFocus;
-    if(queued){queued=false;restoring=saved&&saved.key||'';load();render();restoring='';}else if(['home','favorites','history'].includes(screen))render();
+    if(queued){queued=false;restoring=saved&&saved.key||'';load();render();restoring='';}else if(['home','favorites','history','wishes'].includes(screen))render();
     if(saved)scrollMemory.set(screen,saved.scroll||0);
     restoreScroll();
     if(saved&&saved.rail){
