@@ -1,0 +1,70 @@
+name: Daily TV upstream check
+on:
+  schedule:
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-tv-upstream
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: read
+      contents: read
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+      issue: ${{ steps.check.outputs.issue }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release=$(gh api 'repos/margbug01/MyDouyin/releases?per_page=100' |
+            jq -ce '[.[] | select(.draft == false)] | max_by(.published_at) | {id,tag_name,published_at}')
+          sha=$(gh api 'repos/margbug01/mydouyin-plugins/commits?per_page=1' --jq '.[0].sha')
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          # Never treat upstream metadata as commands, Markdown or workflow directives.
+          rid=$(jq -er '.id | numbers' <<< "$release")
+          tag=$(jq -er '.tag_name | strings | @uri' <<< "$release")
+          [[ "$rid" =~ ^[0-9]+$ && -n "$tag" ]]
+          version="Pending manual review: MyDouyin release $rid ($tag) / mydouyin-plugins $sha"
+          old=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100" |
+            jq -sc 'add | map(select(.pull_request == null and .user.login == "github-actions[bot]" and .title == "TV upstream adaptation candidates")) | first')
+          issue=$(jq -r '.number // 0' <<< "$old")
+          changed=true
+          if [[ "$(jq -r '.body // ""' <<< "$old")" == "$version" ]]; then changed=false; fi
+          printf 'changed=%s\nissue=%s\nversion=%s\n' "$changed" "$issue" "$version" >> "$GITHUB_OUTPUT"
+          printf '### TV upstream\n%s\n\nChanged or first run: %s\n' "$version" "$changed" >> "$GITHUB_STEP_SUMMARY"
+
+  record:
+    needs: inspect
+    if: needs.inspect.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ needs.inspect.outputs.issue }}
+          VERSION: ${{ needs.inspect.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY/issues"
+          if [[ "$ISSUE" == 0 ]]; then
+            gh api -X POST "$api" -f title="TV upstream adaptation candidates" -f body="$VERSION" --silent
+          else
+            gh api -X POST "$api/$ISSUE/comments" -f body="$VERSION" --silent
+            gh api -X PATCH "$api/$ISSUE" -f body="$VERSION" --silent
+          fi
+
