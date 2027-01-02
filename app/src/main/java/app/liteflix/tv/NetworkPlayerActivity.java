@@ -28,6 +28,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
@@ -63,6 +64,7 @@ public final class NetworkPlayerActivity extends Activity {
     private PlaybackEvidence proof;
     private PlaybackWatch watch;
     private HistoryWritePolicy historyWrites = new HistoryWritePolicy();
+    private final VodRecovery recovery = new VodRecovery();
     private PlaybackRoute[] routes;
     private PlaybackRoute route;
     private PlaybackSessionStore.Session session;
@@ -234,6 +236,7 @@ public final class NetworkPlayerActivity extends Activity {
         resolveLocalState();
         if (surface == null) buildUi();
         attempts = 0;
+        recovery.reset(false);
         PlaybackRoute first = routes[routeIndex];
         long resume = live ? 0 : library.resume(first);
         load(routeIndex, resume);
@@ -345,7 +348,13 @@ public final class NetworkPlayerActivity extends Activity {
             DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(new HttpsMediaDataSource.Factory());
             DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
                     .setEnableDecoderFallback(true);
-            player = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(mediaSources).build();
+            ExoPlayer.Builder builder = new ExoPlayer.Builder(this, renderers).setMediaSourceFactory(mediaSources);
+            if (!live) {
+                builder.setLoadControl(new DefaultLoadControl.Builder()
+                        .setBufferDurationsMsForStreaming(50000, 50000,
+                                recovery.startupMs(), recovery.rebufferMs()).build());
+            }
+            player = builder.build();
             final ExoPlayer active = player;
             active.setAudioAttributes(AudioAttributes.DEFAULT, true);
             surface.setPlayer(active);
@@ -394,6 +403,11 @@ public final class NetworkPlayerActivity extends Activity {
                 @Override public void onPlaybackStateChanged(int state) {
                     if (!current()) return;
                     if (state == Player.STATE_READY) {
+                        if (!live && !recovery.matches(active.getDuration())) {
+                            active.pause();
+                            ui.post(() -> { if (current()) fail("备用线路片长不符", token); });
+                            return;
+                        }
                         if (proof != null) proof.learnDuration(active.getDuration());
                     } else if (state == Player.STATE_ENDED) {
                         if (live) {
@@ -476,14 +490,15 @@ public final class NetworkPlayerActivity extends Activity {
                 failed = true;
                 hint(reason + "  ·  确定重试  /  返回详情", 60000);
             }
-        } else if (attempts < routes.length) {
-            int next = (routeIndex + 1) % routes.length;
-            long resume = proof != null ? proof.transferMs() : 0;
-            boolean compatible = route != null && routes[next].compatible(route);
-            dispose();
-            hint(reason + "，已切至备用线路", 2200);
-            load(next, compatible ? resume : 0);
         } else {
+            long resume = proof != null ? proof.transferMs() : 0;
+            int next = !foreground || paused ? -1 : recovery.next(routes, routeIndex, resume,
+                    proof != null ? proof.durationMs() : 0);
+            if (next >= 0) {
+                load(next, resume);
+                if (!failed && routeIndex == next) hint(reason + "，正在尝试备用线路", 2200);
+                return;
+            }
             dispose();
             failed = true;
             hint(reason + "  ·  确定重试  /  返回详情", 60000);
@@ -521,6 +536,7 @@ public final class NetworkPlayerActivity extends Activity {
         completed = false;
         incompleteEnd = false;
         paused = false;
+        recovery.reset(false);
         load(0, library.resume(routes[0]));
         hint("正在播放 · 第 " + (episodeIndex + 1) + " 集", 1800);
     }
@@ -543,6 +559,7 @@ public final class NetworkPlayerActivity extends Activity {
             attempts = 0;
             paused = false;
             long offset = live || route == null ? 0 : library.resume(route);
+            recovery.reset(false);
             load(routeIndex, offset);
             return;
         }
@@ -658,6 +675,7 @@ public final class NetworkPlayerActivity extends Activity {
                     long resume = proof != null ? proof.transferMs() : 0;
                     boolean compatible = routes[selection.index].compatible(route);
                     attempts = 0;
+                    recovery.reset(true);
                     load(selection.index, compatible ? resume : 0);
                 }
                 break;
