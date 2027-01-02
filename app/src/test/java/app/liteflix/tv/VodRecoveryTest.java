@@ -64,4 +64,16 @@ public class VodRecoveryTest {
     @Test public void unknownCutWithProgressIsNotSafe() {
         assertEquals(-1,policy.next(new PlaybackRoute[]{b,a},0,313200,0));
     }
+
+    @Test public void nearTailRejectsShorterCutBeforeSwitch() {
+        PlaybackRoute shortCut=line("short",2740000);
+        assertEquals(2,policy.next(new PlaybackRoute[]{a,shortCut,c},0,2740200,2744100));
+    }
+    @Test public void lateMetadataCannotClampSavedPositionToEnd() {
+        assertEquals(1,policy.next(new PlaybackRoute[]{a,b},0,2739500,2744100));
+        assertFalse(policy.matches(2740000));
+        assertTrue(policy.matches(2744100));
+        policy.reset(false);
+        assertTrue(policy.matches(2740000));
+    }
 }

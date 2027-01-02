@@ -10,12 +10,12 @@ final class VodRecovery {
     private final Set<String> used = new HashSet<>();
     private int switches;
     private boolean pinned;
-    private long expected;
+    private long expected, transfer;
 
     void reset(boolean manual) {
         used.clear();
         switches = 0;
-        expected = 0;
+        expected = transfer = 0;
         pinned = manual;
     }
 
@@ -23,6 +23,7 @@ final class VodRecovery {
     int rebufferMs() { return switches == 0 ? 5000 : 10000; }
 
     boolean matches(long duration) {
+        if (transfer > 0 && duration <= transfer + 1000) return false;
         if (expected <= 0) return true;
         long tolerance = Math.min(8000, Math.max(2000, expected / 50));
         return duration > 0 && Math.abs(duration - expected) <= tolerance;
@@ -30,6 +31,7 @@ final class VodRecovery {
 
     int next(PlaybackRoute[] routes, int current, long position, long duration) {
         if (pinned || switches >= 2 || current < 0 || current >= routes.length) return -1;
+        transfer = position;
         PlaybackRoute from = routes[current];
         used.add(from.url);
         if (expected <= 0) expected = duration > 0 ? duration : from.durationMs;
